@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { TERMS_DOC, TERMS_PDF } from '../data/registrationTerms';
 
@@ -64,13 +64,17 @@ export default function TermsDocument() {
 
 /* The shared window: title, the scrolling body, and the PDF link with the actions underneath. */
 export function TermsDialog({ title, meta, children, actions }) {
+  const [mounted, setMounted] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
+    setMounted(true);
     const prev = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     ref.current?.focus();
     return () => { document.documentElement.style.overflow = prev; };
   }, []);
+
+  if (!mounted || typeof document === 'undefined') return null;
 
   return createPortal(
     <div className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center sm:p-6 bg-black/70 animate-fade-in">

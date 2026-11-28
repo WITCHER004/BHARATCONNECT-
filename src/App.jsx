@@ -99,9 +99,11 @@ import { useAuth } from './auth/AuthContext';
 import TermsConsentModal from './components/TermsConsentModal';
 import { hasAccepted } from './data/terms';
 
-export default function App() {
+export default function App({ initialPage }) {
   // Sync with URL clean path (/schedule, /register) or hash (#schedule) for backward compatibility
   const getInitialPage = () => {
+    if (initialPage && VALID_PAGES.includes(initialPage)) return initialPage;
+    if (typeof window === 'undefined') return 'home';
     const path = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
     if (path && VALID_PAGES.includes(path)) return path;
     const hash = window.location.hash.replace('#', '').toLowerCase();
@@ -112,11 +114,13 @@ export default function App() {
   const [activePage, setActivePage] = useState(getInitialPage);
   const [selectedStallTier, setSelectedStallTier] = useState(null);
   const [introActive, setIntroActive] = useState(() => {
+    if (initialPage) return false;
     try {
+      if (typeof window === 'undefined') return false;
       if (new URLSearchParams(window.location.search).has('no-intro')) return false;
       return true;
     } catch {
-      return true;
+      return false;
     }
   });
   const [termsAgreedNonce, setTermsAgreedNonce] = useState(0);
