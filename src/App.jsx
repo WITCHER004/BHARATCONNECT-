@@ -20,6 +20,77 @@ import { PANEL_IDS } from './data/panels';
 
 const VALID_PAGES = ['home', 'schedule', 'exhibition', 'experience', 'aimf', 'aimf-register', 'register', 'startup', 'startups', 'collaborate', 'query', 'login', 'admin', ...PANEL_IDS];
 const TERMS_PORTAL_PAGES = ['register', 'startup', 'aimf', 'aimf-register', 'collaborate', 'exhibition', 'query'];
+
+const PAGE_SEO = {
+  home: {
+    title: 'Bharat Connect 2026 | Bharat-Arab Business Conclave | IACCIA',
+    desc: 'Bharat-Arab Business Conclave 2026 by IACCIA. Advancing bilateral trade & investment across India & 22 Arab nations. Dec 18-19, 2026, Yashobhoomi, New Delhi.',
+  },
+  schedule: {
+    title: 'Programme & Schedule | Bharat Connect 2026',
+    desc: 'Explore the full two-day conclave programme: ministerial plenaries, CEPA bilateral trade roundtables, and VIP deal-making suites.',
+  },
+  exhibition: {
+    title: 'Exhibition & Pavilions Floorplan | Bharat Connect 2026',
+    desc: 'Interactive floorplan of Palash Hall, Yashobhoomi. Book country pavilions, state stalls, and sovereign investment booths.',
+  },
+  experience: {
+    title: 'Conclave Experience & Cultural Gala | Bharat Connect 2026',
+    desc: 'Experience high-level bilateral networking, cultural symphonies in the Grand Auditorium, and sovereign delegate hospitality.',
+  },
+  aimf: {
+    title: 'Atal Innovation Multilateral Forum (AIMF) | Bharat Connect 2026',
+    desc: 'Complimentary cultural accreditation for artists, cultural ensembles, and creative economy leaders across 23 nations.',
+  },
+  'aimf-register': {
+    title: 'AIMF Cultural Accreditation Application | Bharat Connect 2026',
+    desc: 'Apply for official AIMF cultural accreditation for Bharat Connect 2026 at Yashobhoomi, New Delhi.',
+  },
+  startup: {
+    title: 'Startup Showcase Application | Bharat Connect 2026',
+    desc: 'Apply to showcase your startup and pitch to top Indian & Arab VCs, family offices, and sovereign wealth funds.',
+  },
+  startups: {
+    title: 'Startups Directory & Innovator Showcase | Bharat Connect 2026',
+    desc: 'Browse accredited startups across deeptech, fintech, sustainability, and healthcare exhibiting at Bharat Connect 2026.',
+  },
+  collaborate: {
+    title: 'Bilateral Collaboration & Strategic MoUs | Bharat Connect 2026',
+    desc: 'Submit proposals for cross-border joint ventures, institutional partnerships, and bilateral investment MoUs.',
+  },
+  register: {
+    title: 'Delegate Registration & Passes | Bharat Connect 2026',
+    desc: 'Register for accredited corporate delegate, exhibitor, and VIP passes for the Bharat-Arab Business Conclave 2026.',
+  },
+  advisory: {
+    title: 'Advisory & Expert Panel | Bharat Connect 2026',
+    desc: 'Meet the distinguished policymakers, diplomats, and industry leaders shaping the Bharat Connect 2026 agenda.',
+  },
+  investor: {
+    title: 'Investor & Sovereign Wealth Panel | Bharat Connect 2026',
+    desc: 'Engage with top sovereign wealth fund directors, institutional investors, and family office principals.',
+  },
+  'startup-panel': {
+    title: 'Startup & Innovation Panel | Bharat Connect 2026',
+    desc: 'Venture capitalists and ecosystem builders evaluating frontier startups at Bharat Connect 2026.',
+  },
+  partners: {
+    title: 'Strategic Partners & Chambers | Bharat Connect 2026',
+    desc: 'Institutional partner chambers, trade councils, and industry confederations supporting the conclave.',
+  },
+  query: {
+    title: 'Secretariat Helpdesk & Inquiry Desk | Bharat Connect 2026',
+    desc: 'Submit queries regarding delegate passes, exhibition stalls, protocol, and travel to the conclave secretariat.',
+  },
+  login: {
+    title: 'Delegate Portal Login | Bharat Connect 2026',
+    desc: 'Sign in to access your accredited delegate passes, registration references, and personalized conclave schedule.',
+  },
+  admin: {
+    title: 'Secretariat Operations Dashboard | Bharat Connect 2026',
+    desc: 'Administrative portal for the Bharat Connect Secretariat.',
+  },
+};
 import QueryConciergeModal from './components/QueryConciergeModal';
 import InstagramPopup from './components/InstagramPopup';
 import AuthModal from './auth/AuthModal';
@@ -68,6 +139,32 @@ export default function App() {
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
+
+  // Sync document title and meta description on active page change
+  useEffect(() => {
+    const seo = PAGE_SEO[activePage] || PAGE_SEO.home;
+    document.title = seo.title;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) {
+      metaDesc.setAttribute('content', seo.desc);
+    }
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) {
+      ogTitle.setAttribute('content', seo.title);
+    }
+    const ogDesc = document.querySelector('meta[property="og:description"]');
+    if (ogDesc) {
+      ogDesc.setAttribute('content', seo.desc);
+    }
+    const twTitle = document.querySelector('meta[name="twitter:title"]');
+    if (twTitle) {
+      twTitle.setAttribute('content', seo.title);
+    }
+    const twDesc = document.querySelector('meta[name="twitter:description"]');
+    if (twDesc) {
+      twDesc.setAttribute('content', seo.desc);
+    }
+  }, [activePage]);
 
   const handleNavigate = (pageId) => {
     setActivePage(pageId);

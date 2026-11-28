@@ -1,0 +1,35 @@
+# Robots.txt for Bharat Connect 2026
+# https://www.bharatconnect.live/
+
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin.html
+
+# AI search and indexing crawlers
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+# Sitemap declaration
+Sitemap: https://www.bharatconnect.live/sitemap.xml
