@@ -100,11 +100,13 @@ import TermsConsentModal from './components/TermsConsentModal';
 import { hasAccepted } from './data/terms';
 
 export default function App() {
-  // Sync with URL hash if present (#home, #schedule, #exhibition, #experience, #register, #startup, #collaborate, #query)
+  // Sync with URL clean path (/schedule, /register) or hash (#schedule) for backward compatibility
   const getInitialPage = () => {
+    const path = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+    if (path && VALID_PAGES.includes(path)) return path;
     const hash = window.location.hash.replace('#', '').toLowerCase();
-    const validPages = VALID_PAGES;
-    return validPages.includes(hash) ? hash : 'home';
+    if (hash && VALID_PAGES.includes(hash)) return hash;
+    return 'home';
   };
 
   const [activePage, setActivePage] = useState(getInitialPage);
@@ -127,25 +129,42 @@ export default function App() {
     return () => window.removeEventListener('babc-terms-change', handleTermsChange);
   }, []);
 
+  // Listen to popstate (back/forward) and legacy hashchange events
   useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash.replace('#', '').toLowerCase();
-      const validPages = VALID_PAGES;
-      if (validPages.includes(hash)) {
-        setActivePage(hash);
+    const handleLocationChange = () => {
+      const path = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+      if (path && VALID_PAGES.includes(path)) {
+        setActivePage(path);
+        return;
       }
+      const hash = window.location.hash.replace('#', '').toLowerCase();
+      if (hash && VALID_PAGES.includes(hash)) {
+        setActivePage(hash);
+        // Normalize hash to clean path
+        window.history.replaceState(null, '', `/${hash}`);
+        return;
+      }
+      setActivePage('home');
     };
 
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    window.addEventListener('popstate', handleLocationChange);
+    window.addEventListener('hashchange', handleLocationChange);
+    return () => {
+      window.removeEventListener('popstate', handleLocationChange);
+      window.removeEventListener('hashchange', handleLocationChange);
+    };
   }, []);
 
-  // Sync document title and meta description on active page change
+  // Sync document title, meta description, canonical, and social cards on active page change
   useEffect(() => {
     const seo = PAGE_SEO[activePage] || PAGE_SEO.home;
     document.title = seo.title;
-    const pageUrl = activePage === 'home' ? 'https://www.bharatconnect.live/' : `https://www.bharatconnect.live/#${activePage}`;
+    const pageUrl = activePage === 'home' ? 'https://www.bharatconnect.live/' : `https://www.bharatconnect.live/${activePage}`;
 
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) {
+      canonical.setAttribute('href', pageUrl);
+    }
     const metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc) {
       metaDesc.setAttribute('content', seo.desc);
@@ -178,7 +197,10 @@ export default function App() {
 
   const handleNavigate = (pageId) => {
     setActivePage(pageId);
-    window.location.hash = pageId;
+    const targetPath = pageId === 'home' ? '/' : `/${pageId}`;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
