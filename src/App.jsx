@@ -144,6 +144,8 @@ export default function App() {
   useEffect(() => {
     const seo = PAGE_SEO[activePage] || PAGE_SEO.home;
     document.title = seo.title;
+    const pageUrl = activePage === 'home' ? 'https://www.bharatconnect.live/' : `https://www.bharatconnect.live/#${activePage}`;
+
     const metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc) {
       metaDesc.setAttribute('content', seo.desc);
@@ -156,6 +158,10 @@ export default function App() {
     if (ogDesc) {
       ogDesc.setAttribute('content', seo.desc);
     }
+    const ogUrl = document.querySelector('meta[property="og:url"]');
+    if (ogUrl) {
+      ogUrl.setAttribute('content', pageUrl);
+    }
     const twTitle = document.querySelector('meta[name="twitter:title"]');
     if (twTitle) {
       twTitle.setAttribute('content', seo.title);
@@ -163,6 +169,10 @@ export default function App() {
     const twDesc = document.querySelector('meta[name="twitter:description"]');
     if (twDesc) {
       twDesc.setAttribute('content', seo.desc);
+    }
+    const twUrl = document.querySelector('meta[name="twitter:url"]');
+    if (twUrl) {
+      twUrl.setAttribute('content', pageUrl);
     }
   }, [activePage]);
 
