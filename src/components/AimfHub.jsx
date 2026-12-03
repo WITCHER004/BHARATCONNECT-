@@ -7,7 +7,7 @@ import {
   Check, 
   ExternalLink, 
   Globe2, 
-  Music, 
+  Rocket, 
   Sparkles, 
   XCircle,
   FileText,
@@ -46,17 +46,17 @@ export default function AimfHub({ uid, formOpen, onRegister }) {
     return (
       <div className="surface-card rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center gap-5 border border-gold-foil/30 shadow-lg mb-8">
         <span className="w-14 h-14 rounded-2xl bg-surface-3 border border-gold-foil/40 flex items-center justify-center shrink-0">
-          <Music className="w-7 h-7 text-gold-text" strokeWidth={1.5} />
+          <Rocket className="w-7 h-7 text-gold-text" strokeWidth={1.5} />
         </span>
         <div className="flex-1">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-mono uppercase tracking-wider text-gold-text">Complimentary Accreditation</span>
+            <span className="text-xs font-mono uppercase tracking-wider text-gold-text">Complimentary Registration</span>
             <span className="w-1.5 h-1.5 rotate-45 bg-gold-foil" />
-            <span className="text-xs font-mono text-fg-3">No Fee Required</span>
+            <span className="text-xs font-mono text-fg-3">No Fee Required (₹0)</span>
           </div>
-          <h2 className="font-serif text-2xl text-fg">Register for AIMF Cultural & Creative Accreditation</h2>
+          <h2 className="font-serif text-2xl text-fg">Register for Atal Innovation Mission Forum (AIMF)</h2>
           <p className="mt-1 text-sm text-fg-2 leading-relaxed">
-            Apply to showcase your artistic troupe, media enterprise, creative studio, or sovereign cultural delegation at Yashobhoomi, New Delhi.
+            Apply to showcase your startup, technology venture, or enterprise innovation at Yashobhoomi, New Delhi.
           </p>
         </div>
         {!formOpen && (
@@ -94,7 +94,7 @@ export default function AimfHub({ uid, formOpen, onRegister }) {
 
                 <div>
                   <h3 className="font-serif text-2xl font-medium text-fg">{reg.organisation || reg.name}</h3>
-                  <p className="text-xs sm:text-sm text-gold-text font-mono mt-0.5">{reg.detail || 'AIMF Cultural Accreditation'}</p>
+                  <p className="text-xs sm:text-sm text-gold-text font-mono mt-0.5">{reg.detail || 'Atal Innovation Mission Forum'}</p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-fg-3 font-mono">

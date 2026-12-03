@@ -724,11 +724,11 @@ export default function AimfRegistrationPage({ onNavigate }) {
             <span>Yashobhoomi, New Delhi</span>
           </p>
           <h1 className="mt-4 font-serif text-4xl sm:text-5xl font-medium text-fg tracking-[-0.02em] max-w-3xl">
-            Register your startup for the <span className="text-gold-text">Atal Innovation Multilateral Forum (AIMF)</span>
+            Register your startup for the <span className="text-gold-text">Atal Innovation Mission Forum (AIMF)</span>
           </h1>
           <p className="mt-4 text-[17px] text-fg-2 leading-relaxed max-w-2xl">
             Complimentary registration makes your startup eligible for invitations to upcoming events of {ORGANISER.name}, including the
-            Atal Innovation Multilateral Forum at the Bharat-Arab Business Conclave, where you may present your venture to investors and key stakeholders.
+            Atal Innovation Mission Forum at the Bharat-Arab Business Conclave, where you may present your venture to investors and key stakeholders.
           </p>
           <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4 text-sm">
             <div><dt className="text-fg-3">Registration fee</dt><dd className="mt-1 text-gold-text font-medium">Complimentary (₹0)</dd></div>
@@ -903,7 +903,7 @@ export default function AimfRegistrationPage({ onNavigate }) {
                             <span>{assignedId || 'BC.AIMF-00001'}</span>
                           </div>
                           <p className="mt-2 text-xs sm:text-sm text-fg-3">
-                            Your unique alphanumeric identifier [BC.AIMF-numbers] for the Atal Innovation Multilateral Forum.
+                            Your unique alphanumeric identifier [BC.AIMF-numbers] for the Atal Innovation Mission Forum.
                           </p>
                         </div>
 

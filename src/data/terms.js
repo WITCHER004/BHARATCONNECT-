@@ -51,26 +51,26 @@ export const PORTAL_TERMS = {
 
   aimf: {
     portalId: 'aimf',
-    title: 'AIMF Cultural & Creative Accreditation Terms',
-    subtitle: 'Guidelines for artists, cultural troupes, creative studios, and sovereign delegations.',
+    title: 'Atal Innovation Mission Forum (AIMF) Terms',
+    subtitle: 'Guidelines for complimentary AIMF startup registration (₹0) and bilateral investor matchmaking.',
     bullets: [
-      'AIMF accreditation is complimentary (₹0 fee / No payment required) and grants a unique Accreditation ID (BC.AIMF-00001 onwards).',
-      'Accreditation grants access to the AIMF Cultural Pavilion, Grand Auditorium symphonic galas, and bilateral creative deal rooms.',
-      'Stage allocations and exhibition spaces are subject to curatorial scheduling by the Secretariat and IACCIA Cultural Directorate.',
-      'Artists, performers, and creative enterprises retain 100% intellectual property and copyright over all works, performances, and recordings.',
+      'AIMF registration is complimentary (₹0 fee / No payment required) and grants a unique Accreditation ID (BC.AIMF-00001 onwards).',
+      'Registration grants eligibility for the Atal Innovation Mission Forum (AIMF) Pavilion, plenaries, and bilateral investor deal rooms.',
+      'Stall allocations and pitch slots are subject to sectoral vetting and scheduling by the Secretariat.',
+      'Founders retain full proprietary rights and intellectual property over pitches, patents, and disclosures. The Secretariat does not claim equity or IP rights.',
     ],
     legalNotice: 'By clicking "I Agree", you confirm adherence to the AIMF Participation Guidelines and Yashobhoomi venue security protocols.',
   },
 
   'aimf-register': {
     portalId: 'aimf-register',
-    title: 'AIMF Cultural & Creative Accreditation Terms',
-    subtitle: 'Guidelines for artists, cultural troupes, creative studios, and sovereign delegations.',
+    title: 'Atal Innovation Mission Forum (AIMF) Terms',
+    subtitle: 'Guidelines for complimentary AIMF startup registration (₹0) and bilateral investor matchmaking.',
     bullets: [
-      'AIMF accreditation is complimentary (₹0 fee / No payment required) and grants a unique Accreditation ID (BC.AIMF-00001 onwards).',
-      'Accreditation grants access to the AIMF Cultural Pavilion, Grand Auditorium symphonic galas, and bilateral creative deal rooms.',
-      'Stage allocations and exhibition spaces are subject to curatorial scheduling by the Secretariat and IACCIA Cultural Directorate.',
-      'Artists, performers, and creative enterprises retain 100% intellectual property and copyright over all works, performances, and recordings.',
+      'AIMF registration is complimentary (₹0 fee / No payment required) and grants a unique Accreditation ID (BC.AIMF-00001 onwards).',
+      'Registration grants eligibility for the Atal Innovation Mission Forum (AIMF) Pavilion, plenaries, and bilateral investor deal rooms.',
+      'Stall allocations and pitch slots are subject to sectoral vetting and scheduling by the Secretariat.',
+      'Founders retain full proprietary rights and intellectual property over pitches, patents, and disclosures. The Secretariat does not claim equity or IP rights.',
     ],
     legalNotice: 'By clicking "I Agree", you confirm adherence to the AIMF Participation Guidelines and Yashobhoomi venue security protocols.',
   },

@@ -1,5 +1,5 @@
 /*
-  Bharat Connect AIMF (Atal Innovation Multilateral Forum) Registration.
+  Bharat Connect AIMF (Atal Innovation Mission Forum) Registration.
   Exact mirror of the Startup Showcase registration form (Bharat Mahotsav Festivals LLP),
   offered on a complimentary (₹0 / free) basis without a payment step.
 */
@@ -16,7 +16,7 @@ export const ORGANISER = {
 };
 
 export const EVENT = {
-  title: 'Atal Innovation Multilateral Forum (AIMF): Scale your innovation globally at the Bharat Arab Business Conclave',
+  title: 'Atal Innovation Mission Forum (AIMF): Scale your innovation globally at the Bharat Arab Business Conclave',
   byline: 'Bharat Connect x IACCIA, an initiative of Bharat Mahotsav Festivals LLP',
   venue: 'Yashobhoomi, Dwarka, New Delhi',
   dates: '18 and 19 December 2026',

@@ -30,13 +30,13 @@ const PAGE_SEO = {
     canonical: 'https://www.bharatconnect.live/experience',
   },
   aimf: {
-    title: 'Atal Innovation Multilateral Forum (AIMF) | Bharat Connect 2026',
-    desc: 'Complimentary cultural accreditation for artists, cultural ensembles, and creative economy leaders across 23 nations.',
+    title: 'Atal Innovation Mission Forum (AIMF) | Bharat Connect 2026',
+    desc: 'Complimentary startup hub and bilateral innovation forum across India & 22 Arab nations at Bharat Connect 2026.',
     canonical: 'https://www.bharatconnect.live/aimf',
   },
   'aimf-register': {
     title: 'AIMF Startup Registration | Bharat Connect 2026',
-    desc: 'Complimentary startup registration for the Atal Innovation Multilateral Forum (AIMF) at Bharat Connect 2026, Yashobhoomi, New Delhi.',
+    desc: 'Complimentary startup registration for the Atal Innovation Mission Forum (AIMF) at Bharat Connect 2026, Yashobhoomi, New Delhi.',
     canonical: 'https://www.bharatconnect.live/aimf-register',
   },
   startup: {

@@ -652,7 +652,7 @@ export function Overview({ registrations = [], users = [], queries = [], consent
   const tiles = [
     { label: 'Registered Users', value: users.length, caption: `${approvable.length} conclave accreditations`, spark: regSpark, onClick: () => go('users') },
     { label: 'Awaiting review', value: pending, caption: pending ? 'need a decision' : 'queue is clear', accent: '#FAB219', onClick: () => go('approvals') },
-    { label: 'AIMF Cultural Desk', value: aimfList.length, caption: aimfPending ? `${aimfPending} pending review` : 'cultural showcases', accent: aimfPending ? '#FAB219' : undefined, onClick: () => go('aimf') },
+    { label: 'Atal Innovation Mission Forum', value: aimfList.length, caption: aimfPending ? `${aimfPending} pending review` : 'AIMF registrations', accent: aimfPending ? '#FAB219' : undefined, onClick: () => go('aimf') },
     { label: 'Query Desk', value: openQueries, suffix: ` / ${queries.length}`, caption: `${openQueries} inquiries pending response`, onClick: () => go('queries'), accent: openQueries ? '#FAB219' : undefined },
     { label: 'Terms & Conditions', value: agreedConsents, suffix: ` / ${consents.length}`, caption: `${disagreedConsents} disagreements logged`, onClick: () => go('terms'), accent: disagreedConsents ? '#D03B3B' : '#0CA30C' },
     { label: 'Flagged for review', value: flaggedCount, caption: flaggedCount ? 'requires administrative attention' : 'no flagged items', accent: flaggedCount ? '#FAB219' : undefined, onClick: () => go('users') },
@@ -1954,8 +1954,8 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
     .map((r) => r.email.toLowerCase()))];
 
   const emailApplicants = () => {
-    const subject = 'Update from Atal Innovation Multilateral Forum (AIMF) Secretariat';
-    const body = `Dear AIMF Delegate,\n\nThis is an official communication regarding your AIMF cultural & creative accreditation for Bharat Connect 2026.\n\nPlease check your registration details in the portal or reply to this email if you have any questions.\n\nWarm regards,\nAIMF Secretariat · Bharat Connect 2026`;
+    const subject = 'Update from Atal Innovation Mission Forum (AIMF) Secretariat';
+    const body = `Dear AIMF Delegate,\n\nThis is an official communication regarding your Atal Innovation Mission Forum (AIMF) registration for Bharat Connect 2026.\n\nPlease check your registration details in the portal or reply to this email if you have any questions.\n\nWarm regards,\nAIMF Secretariat · Bharat Connect 2026`;
     window.location.href = `mailto:?bcc=${encodeURIComponent(aimfEmails.join(','))}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
@@ -1969,10 +1969,10 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
             <span className="text-xs font-mono uppercase tracking-widest text-gold-text">Dedicated Desk</span>
           </div>
           <h1 className="mt-1 font-serif text-2xl sm:text-3xl font-medium text-fg">
-            AIMF Registrations & Accreditations
+            AIMF Registrations &amp; Accreditations
           </h1>
           <p className="mt-1 text-sm text-fg-3">
-            Atal Innovation Multilateral Forum creative enterprises, cultural troupes, and media accreditations.
+            Atal Innovation Mission Forum complimentary startup registrations and accreditations.
           </p>
         </div>
       </div>

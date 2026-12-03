@@ -444,7 +444,7 @@ export default function HomePage({ onNavigate, onOpenRegister }) {
         <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-8">
           <SectionHeader
             title="Registration & Summit Collaboration"
-            intro="Bring your startup to the Startup Pavilion, register for conclave delegates, accredit for the Atal Innovation Multilateral Forum (AIMF), or partner directly with the business summit."
+            intro="Bring your startup to the Startup Pavilion, register for conclave delegates, register for the Atal Innovation Mission Forum (AIMF), or partner directly with the business summit."
           />
 
           <div className="relative">
@@ -565,13 +565,13 @@ export default function HomePage({ onNavigate, onOpenRegister }) {
                 <div className="h-full rounded-xl border border-[#B8893A]/50 p-5 sm:p-7 xl:p-4 2xl:p-6 flex flex-col justify-between">
                   <div>
                     <p className="ref-line text-gold-text text-xs tracking-wider min-h-0 sm:min-h-[22px] flex items-center">
-                      Cultural Pavilion · 18–19 Dec 2026 · Yashobhoomi
+                      AIMF Pavilion · 18–19 Dec 2026 · Yashobhoomi
                     </p>
                     <h3 className="mt-3 sm:mt-4 font-serif text-xl sm:text-[22px] xl:text-[21px] 2xl:text-[24px] font-medium text-fg leading-tight min-h-0 sm:min-h-[56px] xl:min-h-[58px] flex items-center">
-                      Atal Innovation Multilateral Forum
+                      Atal Innovation Mission Forum
                     </h3>
                     <p className="mt-3 sm:mt-4 text-[13px] sm:text-[14px] xl:text-[13px] 2xl:text-[13.5px] text-fg-2 leading-relaxed min-h-0 sm:min-h-[84px] xl:min-h-[108px]">
-                      Complimentary accreditation for artists, cultural ensembles, cinema studios, and creative economy leaders. Verified unique accreditation ID (<span className="font-mono text-gold-text">BC.AIMF-00001</span> onwards) granting access to Grand Auditorium symphonies and plenaries.
+                      Complimentary startup registration for innovators, founders, and high-growth ventures. Verified unique accreditation ID (<span className="font-mono text-gold-text">BC.AIMF-00001</span> onwards) granting access to deal rooms and plenaries.
                     </p>
                     <dl className="mt-5 sm:mt-6 flex items-start justify-between gap-1 sm:gap-2 text-[11px] sm:text-xs xl:text-[10.5px] 2xl:text-[12px] border-t border-line/80 pt-4 sm:pt-5">
                       <div className="min-w-0"><dt className="text-fg-3">Admission</dt><dd className="mt-1 text-gold-text font-medium whitespace-nowrap">Complimentary</dd></div>

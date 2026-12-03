@@ -166,16 +166,16 @@ const UPCOMING_EVENTS = [
   },
   {
     id: 'evt-5',
-    title: 'Atal Innovation Multilateral Forum (AIMF) Creative Tech Plenary',
-    track: 'Media, AI & Creative Economy',
+    title: 'Atal Innovation Mission Forum (AIMF) Innovation Plenary',
+    track: 'DeepTech, AI & Global Innovation',
     dates: '19 Dec 2026 · 14:00 – 17:00 IST',
     startIso: '2026-12-19T14:00:00+05:30',
     endIso: '2026-12-19T17:00:00+05:30',
-    venue: 'Cultural Pavilion (Hall 4) & Grand Auditorium',
-    speakers: 'Studio Heads & Media Authorities from Riyadh, Dubai, Mumbai, and Doha',
-    summary: 'Cross-border opportunities in media co-production, gaming studios, AI VFX, and digital IP monetization between India and Arab corridors.',
+    venue: 'AIMF Pavilion & Grand Auditorium',
+    speakers: 'Innovation Commissioners, Sovereign Tech Funds & DeepTech Founders from India and GCC',
+    summary: 'Cross-border opportunities in AI, CleanTech, FinTech, HealthTech, and enterprise innovation between India and Arab corridors.',
     capacity: 'Open to Accredited Startups',
-    badge: 'Creative Tech',
+    badge: 'AIMF Plenary',
   },
 ];
 
@@ -228,11 +228,11 @@ const APPLY_EVENTS_TABLE = [
   },
   {
     id: 'app-evt-5',
-    eventName: 'AIMF Creative Tech & IP Co-Production Showcase',
-    track: 'Creative Tech & Media',
+    eventName: 'Atal Innovation Mission Forum (AIMF) Startup Showcase',
+    track: 'Innovation & Enterprise Tech',
     date: '19 Dec 2026 · 14:00 IST',
-    venue: 'Hall 4 Cultural Pavilion Arena',
-    eligibility: 'Media, AI, Gaming & IP Startups',
+    venue: 'AIMF Pavilion Arena',
+    eligibility: 'Registered Startups & Tech Ventures',
     quota: '25 Showcase Pods',
     status: 'Accepting Applications',
     statusCls: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30',
@@ -535,7 +535,7 @@ export default function StartupsPage({ onNavigate }) {
                   AIMF Account Cannot Access Startups
                 </h2>
                 <p className="mt-3 text-sm sm:text-[15px] text-fg-2 leading-relaxed">
-                  Your account (<span className="font-mono text-xs text-fg">{user.email}</span>) is registered under the <strong className="text-fg">AIMF Cultural &amp; Creative Portal</strong>.
+                  Your account (<span className="font-mono text-xs text-fg">{user.email}</span>) is registered under the <strong className="text-fg">Atal Innovation Mission Forum (AIMF)</strong>.
                 </p>
                 <div className="mt-5 p-4 rounded-xl bg-surface-3 border border-line inline-block text-left w-full max-w-sm">
                   <div className="text-xs text-fg-3">Your AIMF Accreditation Reference</div>
@@ -555,7 +555,7 @@ export default function StartupsPage({ onNavigate }) {
                     onClick={() => onNavigate('aimf')}
                     className="btn-primary h-12 px-7 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-[0.98] mx-auto"
                   >
-                    <span>Go to AIMF Cultural Portal</span>
+                    <span>Go to AIMF Portal</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>

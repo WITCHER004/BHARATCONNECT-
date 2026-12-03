@@ -113,9 +113,9 @@ export default function LoginPage({ onNavigate }) {
                 <div className="w-10 h-10 rounded-xl bg-surface-3 border border-line flex items-center justify-center text-gold-text mb-3">
                   <Sparkles className="w-5 h-5" strokeWidth={1.5} />
                 </div>
-                <h3 className="font-serif text-base font-medium text-fg">AIMF Cultural Galas</h3>
+                <h3 className="font-serif text-base font-medium text-fg">Atal Innovation Mission Forum</h3>
                 <p className="mt-1 text-xs text-fg-3 leading-relaxed">
-                  Reserve VIP seating for the Atal Innovation Multilateral Forum symphonies and ministerial plenaries.
+                  Complimentary startup registration and access to Atal Innovation Mission Forum (AIMF) sessions and plenaries.
                 </p>
               </div>
             </div>
@@ -220,7 +220,7 @@ export default function LoginPage({ onNavigate }) {
                             onClick={() => onNavigate('aimf-register')}
                             className="btn-secondary !rounded-xl h-11 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer"
                           >
-                            <span>Apply for AIMF Cultural Accreditation</span>
+                            <span>Register for Atal Innovation Mission Forum (AIMF)</span>
                           </button>
                         </>
                       )}

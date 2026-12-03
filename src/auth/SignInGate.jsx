@@ -73,7 +73,7 @@ export default function SignInGate({ title, reason, portalType, onNavigate, chil
               AIMF Account Cannot Access Startups
             </h2>
             <p className="mt-3 text-[15px] text-fg-2 leading-relaxed">
-              Your account (<span className="font-mono text-xs text-fg">{user.email}</span>) is already registered under the <strong className="text-fg">AIMF Cultural & Creative Portal</strong>.
+              Your account (<span className="font-mono text-xs text-fg">{user.email}</span>) is already registered under the <strong className="text-fg">Atal Innovation Mission Forum (AIMF)</strong>.
             </p>
             <div className="mt-5 p-4 rounded-xl bg-surface-3 border border-line inline-block text-left w-full max-w-sm">
               <div className="text-xs text-fg-3">Your AIMF Accreditation Reference</div>
@@ -92,7 +92,7 @@ export default function SignInGate({ title, reason, portalType, onNavigate, chil
                 }}
                 className="btn-primary h-11 px-6 text-sm w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>Go to AIMF Cultural Portal</span>
+                <span>Go to AIMF Portal</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button

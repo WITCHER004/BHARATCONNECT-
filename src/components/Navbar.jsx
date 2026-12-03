@@ -221,9 +221,9 @@ function RegisterDropdown({ onNavigate, isStartupUser, isAimfUser, isAdmin }) {
                 <span className="w-1.5 h-1.5 rotate-45 bg-gold-foil mt-1.5 shrink-0" />
                 <div>
                   <div className="text-sm font-medium text-fg group-hover:text-gold-text transition-colors">
-                    AIMF Cultural Portal
+                    Atal Innovation Mission Forum
                   </div>
-                  <div className="text-[11px] text-fg-3">Complimentary artist &amp; cultural accreditation</div>
+                  <div className="text-[11px] text-fg-3">Complimentary AIMF startup registration (₹0)</div>
                 </div>
               </button>
             )}

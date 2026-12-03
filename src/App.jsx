@@ -39,12 +39,12 @@ const PAGE_SEO = {
     desc: 'Experience high-level bilateral networking, cultural symphonies in the Grand Auditorium, and sovereign delegate hospitality.',
   },
   aimf: {
-    title: 'Atal Innovation Multilateral Forum (AIMF) | Bharat Connect 2026',
-    desc: 'Complimentary cultural accreditation for artists, cultural ensembles, and creative economy leaders across 23 nations.',
+    title: 'Atal Innovation Mission Forum (AIMF) | Bharat Connect 2026',
+    desc: 'Complimentary startup hub and bilateral innovation forum across India & 22 Arab nations at Bharat Connect 2026.',
   },
   'aimf-register': {
     title: 'AIMF Startup Registration | Bharat Connect 2026',
-    desc: 'Complimentary startup registration for the Atal Innovation Multilateral Forum (AIMF) at Bharat Connect 2026, Yashobhoomi, New Delhi.',
+    desc: 'Complimentary startup registration for the Atal Innovation Mission Forum (AIMF) at Bharat Connect 2026, Yashobhoomi, New Delhi.',
   },
   startup: {
     title: 'Startup Showcase Application | Bharat Connect 2026',
