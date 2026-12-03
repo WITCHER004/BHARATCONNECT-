@@ -26,7 +26,7 @@ const MESSAGES = {
   'auth/weak-password': 'Use at least 8 characters for your password.',
   'auth/invalid-email': 'Please enter a valid email address.',
   'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.',
-  'auth/unauthorized-domain': 'Sign-in is not enabled on this web address yet. Please use bharatconnect-aa30d.web.app or contact the Secretariat.',
+  'auth/unauthorized-domain': 'Sign-in is not enabled on this web address yet. Please use www.bharatconnect.live or contact the Secretariat.',
   'auth/too-many-requests': 'Too many attempts. Please wait a minute and try again.',
   'auth/network-request-failed': 'No connection. Check your internet and try again.',
   'auth/operation-not-allowed': 'This sign-in method is not switched on yet. Please use another option or contact the Secretariat.',

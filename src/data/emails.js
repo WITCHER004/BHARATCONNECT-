@@ -4,12 +4,12 @@
 */
 
 export const FROM = 'Bharat Connect <info@bharatconnect.live>';
-export const SITE = 'https://bharatconnect-aa30d.web.app';
+export const SITE = 'https://www.bharatconnect.live';
 export const ADMIN_URL = `${SITE}/admin`;
 export const TERMS_URL = `${SITE}/terms/Bharat-Mahotsav-Festivals-LLP-Registration-Terms-and-Conditions-v1-04Nov2026.pdf`;
 
-const WHAT = { delegate: 'event registration', startup: 'startup registration', collaboration: 'collaboration request' };
-const PORTAL = { delegate: 'register', startup: 'startup', collaboration: 'collaborate' };
+const WHAT = { delegate: 'event registration', startup: 'startup registration', aimf: 'AIMF accreditation', collaboration: 'collaboration request', event_app: 'event application' };
+const PORTAL = { delegate: 'register', startup: 'startup', aimf: 'aimf-register', collaboration: 'collaborate', event_app: 'startups' };
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

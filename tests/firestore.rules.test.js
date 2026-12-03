@@ -99,7 +99,22 @@ test('only admins approve or decline, and only the decision fields change', asyn
   await assertFails(updateDoc(doc(asUser('alice'), 'registrations/BMF.BC-DGO-00001'), { ...decision, decidedBy: 'alice' }));
   await assertFails(updateDoc(doc(asAdmin(), 'registrations/BMF.BC-DGO-00001'), { ...decision, decidedBy: 'admin1', email: 'x@example.com' }));
   await assertSucceeds(updateDoc(doc(asAdmin(), 'registrations/BMF.BC-DGO-00001'), { ...decision, decidedBy: 'admin1' }));
+  await assertSucceeds(updateDoc(doc(asAdmin(), 'registrations/BMF.BC-DGO-00001'), { flagged: true, flaggedAt: serverTimestamp(), flaggedBy: 'boss@example.com' }));
+  await assertFails(updateDoc(doc(asUser('alice'), 'registrations/BMF.BC-DGO-00001'), { flagged: true, flaggedAt: serverTimestamp(), flaggedBy: 'alice' }));
   await assertFails(deleteDoc(doc(asUser('alice'), 'registrations/BMF.BC-DGO-00001')));
+});
+
+test('consents: visitors log own consent, only admins read or delete', async () => {
+  const consent = {
+    id: 'BMF.BC-TNC-00009', uid: 'alice', userName: 'Alice', userEmail: 'alice@example.com',
+    decision: 'agreed', portal: 'post-login', portalTitle: 'Registration Terms',
+    timestamp: '2026-12-03T08:00:00.000Z', userAgent: 'test', complianceDoc: 'Conclave Protocol',
+    note: '', source: 'live', at: serverTimestamp(),
+  };
+  await assertSucceeds(addDoc(collection(asUser('alice'), 'consents'), consent));
+  await assertFails(addDoc(collection(asUser('alice'), 'consents'), { ...consent, uid: 'bob' }));
+  await assertFails(getDocs(collection(asUser('alice'), 'consents')));
+  await assertSucceeds(getDocs(collection(asAdmin(), 'consents')));
 });
 
 test('admin list: you can check yourself, nobody can edit it', async () => {

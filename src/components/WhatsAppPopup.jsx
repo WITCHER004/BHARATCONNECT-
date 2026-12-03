@@ -1,5 +1,5 @@
-// shortcut: placeholder number, replace with the real WhatsApp bot number (country code, digits only)
-export const WHATSAPP_NUMBER = '910000000000';
+// Official Secretariat helpline WhatsApp number (country code, digits only)
+export const WHATSAPP_NUMBER = '919217400624';
 
 export const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hello Bharat Connect')}`;
 

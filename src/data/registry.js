@@ -523,8 +523,8 @@ function toRecord(d, coll) {
   };
 }
 
-// Live copies of the three collections, kept while the admin panel is subscribed
-const cache = { registrations: [], queries: [], logins: [] };
+// Live copies of the collections, kept while the admin panel is subscribed
+const cache = { registrations: [], queries: [], logins: [], consents: [] };
 const listeners = new Set();
 let unsubs = [];
 let lastError = null;
@@ -540,6 +540,18 @@ function startListening() {
       cache.logins = s.docs.map((d) => ({ ...d.data(), at: iso(d.data().at) || new Date().toISOString(), source: 'live' }));
       notify();
     }, onError),
+    onSnapshot(collection(db, 'consents'), (s) => {
+      cache.consents = s.docs.map((d) => {
+        const data = d.data();
+        return {
+          ...data,
+          id: data.id || d.id,
+          timestamp: data.timestamp || iso(data.at) || new Date().toISOString(),
+          source: 'live',
+        };
+      });
+      notify();
+    }, () => {}),
   ];
 }
 
@@ -644,7 +656,7 @@ export async function recordTermsConsent({
     portal,
     portalTitle: portalTitle || (portal === 'post-login' ? 'Post-Login Account Onboarding' : `Portal Terms (${portal})`),
     timestamp: new Date().toISOString(),
-    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+    userAgent: typeof navigator !== 'undefined' ? String(navigator.userAgent || '').slice(0, 500) : '',
     complianceDoc: 'Conclave Protocol & CEPA v2.6',
     note: note || '',
     source: 'live',
@@ -654,8 +666,10 @@ export async function recordTermsConsent({
   notify();
 
   try {
+    const signedInUser = await ensureSignedIn();
     await addDoc(collection(db, 'consents'), {
       ...record,
+      uid: signedInUser.uid,
       at: serverTimestamp(),
     });
   } catch (err) {
@@ -666,8 +680,13 @@ export async function recordTermsConsent({
 }
 
 export function listTermsConsents({ includeSamples = false } = {}) {
-  const localList = getLocalConsents();
-  const all = includeSamples ? [...localList, ...sampleTermsConsents()] : localList;
+  const map = new Map();
+  cache.consents.forEach((c) => map.set(c.id, c));
+  getLocalConsents().forEach((c) => {
+    if (!map.has(c.id)) map.set(c.id, c);
+  });
+  const liveList = Array.from(map.values());
+  const all = includeSamples ? [...liveList, ...sampleTermsConsents()] : liveList;
   return all.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 }
 
@@ -727,7 +746,7 @@ export async function updateQueryStatus(id, status, note = '') {
       status,
       note,
       decidedAt: serverTimestamp(),
-      decidedBy: auth.currentUser?.email || auth.currentUser?.uid || 'admin',
+      decidedBy: auth.currentUser?.uid || 'admin',
     });
   } catch (err) {
     console.warn('Query status updated locally; Firestore error:', err);

@@ -147,6 +147,15 @@ service cloud.firestore {
         && optStr(d, 'note', 1000);
     }
 
+    // an admin toggles the review flag without altering applicant details
+    function validFlagUpdate() {
+      let d = request.resource.data;
+      return d.diff(resource.data).affectedKeys().hasOnly(['flagged', 'flaggedAt', 'flaggedBy'])
+        && d.flagged is bool
+        && (d.flaggedAt == null || d.flaggedAt == request.time)
+        && optStr(d, 'flaggedBy', 254);
+    }
+
     match /registrations/{ref} {
       // the admin panel lists everything; a visitor reads only their own (by UID or linked email)
       allow read: if isAdmin() || (signedIn() && (
@@ -155,7 +164,7 @@ service cloud.firestore {
         || (request.auth.token.email != null && resource.data.email == request.auth.token.email)
       ));
       allow create: if signedIn() && validNewRegistration(ref, request.resource.data);
-      allow update: if isAdmin() && validDecision(['pending', 'approved', 'declined']);
+      allow update: if isAdmin() && (validDecision(['pending', 'approved', 'declined']) || validFlagUpdate());
       allow delete: if isAdmin();
     }
 
@@ -188,7 +197,7 @@ service cloud.firestore {
     match /queries/{ref} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if signedIn() && validNewQuery(ref, request.resource.data);
-      allow update: if isAdmin() && validDecision(['received', 'in-progress', 'answered', 'closed']);
+      allow update: if isAdmin() && (validDecision(['received', 'in-progress', 'answered', 'closed']) || validFlagUpdate());
       allow delete: if isAdmin();
     }
 
@@ -222,6 +231,30 @@ service cloud.firestore {
         && optStr(request.resource.data, 'pitch', 1000)
         && optStr(request.resource.data, 'ref', 40);
       allow delete: if isAdmin();
+    }
+
+    // ── Terms & Conditions consent log ──────────────────
+
+    match /consents/{consentId} {
+      allow read, delete: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'id', 'uid', 'userName', 'userEmail', 'decision', 'portal', 'portalTitle',
+          'timestamp', 'userAgent', 'complianceDoc', 'note', 'source', 'at'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.decision in ['agreed', 'disagreed']
+        && request.resource.data.at == request.time
+        && optStr(request.resource.data, 'id', 40)
+        && optStr(request.resource.data, 'userName', 120)
+        && optStr(request.resource.data, 'userEmail', 254)
+        && optStr(request.resource.data, 'portal', 60)
+        && optStr(request.resource.data, 'portalTitle', 200)
+        && optStr(request.resource.data, 'timestamp', 60)
+        && optStr(request.resource.data, 'userAgent', 500)
+        && optStr(request.resource.data, 'complianceDoc', 120)
+        && optStr(request.resource.data, 'note', 1000)
+        && optStr(request.resource.data, 'source', 20);
     }
 
     // ── Admin list ──────────────────────────────────────

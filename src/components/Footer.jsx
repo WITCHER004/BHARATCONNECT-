@@ -45,7 +45,8 @@ STRATEGIC VERTICALS:
 SECRETARIAT & ACCREDITATION:
 - Office: 250, Ground Floor, Kailash Hills, East of Kailash, New Delhi, Delhi 110065
 - Telephone: +91 92174 00624
-- Official Portal: (Simulated Preview)
+- Email: info@bharatconnect.live
+- Official Portal: https://www.bharatconnect.live/
 ========================================================================`;
 
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
