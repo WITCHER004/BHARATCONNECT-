@@ -1,11 +1,46 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
-  MessageSquare, Search, Check, Copy, HelpCircle, ArrowRight,
-  ShieldCheck, Clock, FileText, Send, Building2, User, Mail, Phone,
-  AlertCircle, Sparkles, Filter, CheckCircle2, ChevronDown
+  MessageSquare, Search, Check, Copy, HelpCircle,
+  ShieldCheck, FileText, Send, Building2, Mail, Phone,
+  AlertCircle, Sparkles, CheckCircle2, ChevronDown, RotateCcw, Zap
 } from 'lucide-react';
 import { ORGANISER } from '../data/startupForm';
-import { submitQuery, findMyRecord } from '../data/registry';
+import { submitQuery, findMyRecord, warmQueryConnection } from '../data/registry';
+import { useAuth } from '../auth/AuthContext';
+import { QUERY_CATEGORIES, EMAIL_RE, analyzeQueryText, matchInstantFaqs } from '../data/querySmartReader';
+
+const DRAFT_KEY = 'bc-query-draft';
+
+const EMPTY_FORM = {
+  category: 'startup',
+  fullName: '',
+  email: '',
+  phone: '',
+  organization: '',
+  country: 'India',
+  regId: '',
+  subject: '',
+  message: '',
+  urgent: false,
+};
+
+function loadDraft() {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const form = { ...EMPTY_FORM, ...(parsed.form || parsed) };
+    const hasContent = Boolean(
+      form.fullName?.trim() || form.email?.trim() || form.phone?.trim() ||
+      form.organization?.trim() || form.regId?.trim() || form.subject?.trim() || form.message?.trim()
+    );
+    if (!hasContent) return null;
+    return { form, categoryLocked: !!parsed.categoryLocked };
+  } catch {
+    return null;
+  }
+}
 
 // what a visitor sees for each status in the ticket lookup
 export const STATUS_TEXT = {
@@ -18,15 +53,7 @@ export const STATUS_TEXT = {
   closed: 'Closed',
 };
 
-const CATEGORIES = [
-  { id: 'startup', label: 'Startup Showcase & Pavilion', dept: 'Startups & Innovation Desk' },
-  { id: 'b2b', label: 'B2B Matchmaking & Deal Rooms', dept: 'Bilateral Trade Directorate' },
-  { id: 'exhibition', label: 'Exhibition Stalls & Pavilions', dept: 'Exhibition & Space Operations' },
-  { id: 'protocol', label: 'Diplomatic Protocol & Visas', dept: 'IACCIA Protocol Office' },
-  { id: 'programme', label: 'Programme & Keynotes', dept: 'Summit Content & Speaker Bureau' },
-  { id: 'billing', label: 'Invoices, GST & Accreditations', dept: 'Finance & Accounts Secretariat' },
-  { id: 'general', label: 'General Conclave Inquiry', dept: 'General Information Bureau' },
-];
+const CATEGORIES = QUERY_CATEGORIES;
 
 const FAQS = [
   {
@@ -62,24 +89,18 @@ const FAQS = [
 ];
 
 export default function QueryPage({ onNavigate, onOpenRegister }) {
+  const { user } = useAuth();
+  const initialDraft = useMemo(() => loadDraft(), []);
   const [tab, setTab] = useState('submit'); // 'submit' | 'track' | 'faq'
   const [copied, setCopied] = useState(false);
-  const [status, setStatus] = useState('idle'); // 'idle' | 'submitting' | 'submitted'
+  const [status, setStatus] = useState('idle'); // 'idle' | 'submitting' | 'submitted' | 'failed'
   const [assignedTicket, setAssignedTicket] = useState(null);
+  const [categoryLocked, setCategoryLocked] = useState(() => initialDraft?.categoryLocked || false);
+  const [restoredNotice, setRestoredNotice] = useState(() => !!initialDraft);
+  const [autoDetected, setAutoDetected] = useState({ category: false, regId: false });
 
-  // Form state
-  const [form, setForm] = useState({
-    category: 'startup',
-    fullName: '',
-    email: '',
-    phone: '',
-    organization: '',
-    country: 'India',
-    regId: '',
-    subject: '',
-    message: '',
-    urgent: false,
-  });
+  // Form state (restored automatically from saved draft if present)
+  const [form, setForm] = useState(() => initialDraft?.form || EMPTY_FORM);
 
   // Track search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -91,27 +112,131 @@ export default function QueryPage({ onNavigate, onOpenRegister }) {
   const [faqSearch, setFaqSearch] = useState('');
   const [openFaq, setOpenFaq] = useState(null);
 
+  // Pre-warm Firebase Auth & Firestore channel as soon as the user enters the Submit tab
+  useEffect(() => {
+    if (tab === 'submit') warmQueryConnection();
+  }, [tab]);
+
+  // Prefill name and email from signed-in account when empty
+  useEffect(() => {
+    if (!user) return;
+    setForm((prev) => {
+      if (prev.fullName && prev.email) return prev;
+      return {
+        ...prev,
+        fullName: prev.fullName || user.name || '',
+        email: prev.email || user.email || '',
+      };
+    });
+  }, [user]);
+
+  // Auto-save draft instantaneously on every keystroke/change
+  useEffect(() => {
+    if (typeof localStorage === 'undefined' || status === 'submitted') return;
+    try {
+      const hasContent = Boolean(
+        form.fullName?.trim() || form.email?.trim() || form.phone?.trim() ||
+        form.organization?.trim() || form.regId?.trim() || form.subject?.trim() || form.message?.trim()
+      );
+      if (hasContent) {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, categoryLocked, savedAt: Date.now() }));
+      } else {
+        localStorage.removeItem(DRAFT_KEY);
+      }
+    } catch { /* storage unavailable */ }
+  }, [form, categoryLocked, status]);
+
+  // Instant smart text analysis as the user types in Subject or Detailed Inquiry
+  const smartRead = useMemo(
+    () => analyzeQueryText({ subject: form.subject, message: form.message }),
+    [form.subject, form.message]
+  );
+
+  const instantFaqs = useMemo(
+    () => matchInstantFaqs(`${form.subject} ${form.message}`, FAQS, 2),
+    [form.subject, form.message]
+  );
+
+  const hasDraftText = Boolean(
+    form.fullName?.trim() || form.email?.trim() || form.phone?.trim() ||
+    form.organization?.trim() || form.regId?.trim() || form.subject?.trim() || form.message?.trim()
+  );
+
+  const emailInvalid = Boolean(form.email.trim() && !EMAIL_RE.test(form.email.trim()));
+  const canSubmit = Boolean(form.fullName.trim() && EMAIL_RE.test(form.email.trim()) && form.message.trim());
+
+  const handleInstantTextChange = (field, value) => {
+    warmQueryConnection();
+    const nextSubject = field === 'subject' ? value : form.subject;
+    const nextMessage = field === 'message' ? value : form.message;
+    const analysis = analyzeQueryText({ subject: nextSubject, message: nextMessage });
+
+    let nextCategory = form.category;
+    let catAuto = autoDetected.category;
+    if (!categoryLocked && analysis.suggestedCategoryId && analysis.suggestedCategoryId !== form.category) {
+      nextCategory = analysis.suggestedCategoryId;
+      catAuto = true;
+    }
+
+    let nextRegId = form.regId;
+    let regAuto = autoDetected.regId;
+    if (!form.regId.trim() && analysis.detectedRegId) {
+      nextRegId = analysis.detectedRegId;
+      regAuto = true;
+    }
+
+    if (catAuto !== autoDetected.category || regAuto !== autoDetected.regId) {
+      setAutoDetected({ category: catAuto, regId: regAuto });
+    }
+
+    setForm((prev) => ({
+      ...prev,
+      [field]: value,
+      category: nextCategory,
+      regId: nextRegId,
+    }));
+  };
+
+  const clearDraft = () => {
+    setForm({
+      ...EMPTY_FORM,
+      fullName: user?.name || '',
+      email: user?.email || '',
+    });
+    setCategoryLocked(false);
+    setRestoredNotice(false);
+    setAutoDetected({ category: false, regId: false });
+    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.fullName || !form.email || !form.message) return;
+    if (!form.fullName.trim() || !EMAIL_RE.test(form.email.trim()) || !form.message.trim()) return;
 
     setStatus('submitting');
     const catObj = CATEGORIES.find((c) => c.id === form.category);
+    const derivedSubject = form.subject.trim() || smartRead.suggestedSubject || 'Conclave General Query';
     const newQuery = {
       category: catObj?.label || form.category,
       dept: catObj?.dept || 'Secretariat Helpdesk',
-      fullName: form.fullName,
-      email: form.email,
-      phone: form.phone,
-      organization: form.organization,
+      fullName: form.fullName.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      organization: form.organization.trim(),
       country: form.country,
-      regId: form.regId,
-      subject: form.subject || 'Conclave General Query',
-      message: form.message,
+      regId: form.regId.trim(),
+      subject: derivedSubject,
+      message: form.message.trim(),
       urgent: form.urgent,
     };
     try {
-      const ticketId = await submitQuery(newQuery);
+      const ticketId = await submitQuery(newQuery, {
+        onTicketAssigned: (serverRef) => {
+          setAssignedTicket((prev) => (prev ? { ...prev, id: serverRef } : prev));
+        },
+      });
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+      setRestoredNotice(false);
       setAssignedTicket({
         ...newQuery,
         id: ticketId,
@@ -312,18 +437,7 @@ export default function QueryPage({ onNavigate, onOpenRegister }) {
                       <button
                         onClick={() => {
                           setStatus('idle');
-                          setForm({
-                            category: 'startup',
-                            fullName: '',
-                            email: '',
-                            phone: '',
-                            organization: '',
-                            country: 'India',
-                            regId: '',
-                            subject: '',
-                            message: '',
-                            urgent: false,
-                          });
+                          clearDraft();
                         }}
                         className="btn-primary h-11 px-5 text-sm cursor-pointer"
                       >
@@ -346,23 +460,78 @@ export default function QueryPage({ onNavigate, onOpenRegister }) {
                   </div>
                 ) : (
                   <form onSubmit={handleSubmit} className="surface-card rounded-2xl p-6 sm:p-10 border border-line">
-                    <div className="flex items-center gap-2 pb-6 border-b border-line">
-                      <FileText className="w-5 h-5 text-gold-text" />
-                      <h2 className="text-xl font-medium text-fg">Direct Secretariat Inquiry Form</h2>
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-line">
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-5 h-5 text-gold-text" />
+                        <h2 className="text-xl font-medium text-fg">Direct Secretariat Inquiry Form</h2>
+                      </div>
+                      <div className="flex items-center gap-2.5 text-xs">
+                        {hasDraftText && (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/25 font-mono">
+                            <Check className="w-3 h-3" />
+                            <span>Draft auto-saved</span>
+                          </span>
+                        )}
+                        {hasDraftText && (
+                          <button
+                            type="button"
+                            onClick={clearDraft}
+                            className="inline-flex items-center gap-1 text-fg-3 hover:text-coral transition-colors cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Clear</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
+
+                    {restoredNotice && (
+                      <div className="mt-4 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-gold-foil/30 flex items-center justify-between gap-3 text-xs text-fg-2 animate-fade-in">
+                        <span>Your saved inquiry draft has been restored automatically.</span>
+                        <button type="button" onClick={() => setRestoredNotice(false)} className="text-gold-text hover:underline cursor-pointer shrink-0">
+                          Dismiss
+                        </button>
+                      </div>
+                    )}
 
                     <div className="mt-6 space-y-6">
                       {/* Category Selection */}
                       <div>
-                        <label className="block text-sm font-medium text-fg mb-2">
-                          Inquiry Category <span className="text-coral-text">*</span>
-                        </label>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <label className="block text-sm font-medium text-fg">
+                            Inquiry Category <span className="text-coral-text">*</span>
+                          </label>
+                          {autoDetected.category && !categoryLocked && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-gold-text bg-gold-foil/10 px-2 py-0.5 rounded-full border border-gold-foil/30">
+                              <Sparkles className="w-3 h-3" />
+                              <span>Auto-routed as you type</span>
+                            </span>
+                          )}
+                          {categoryLocked && smartRead.suggestedCategory && smartRead.suggestedCategoryId !== form.category && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setForm((prev) => ({ ...prev, category: smartRead.suggestedCategoryId }));
+                                setCategoryLocked(false);
+                                setAutoDetected((a) => ({ ...a, category: true }));
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-mono text-gold-text hover:text-fg bg-surface-2 px-2.5 py-0.5 rounded-full border border-gold-foil/40 cursor-pointer"
+                            >
+                              <Zap className="w-3 h-3" />
+                              <span>Switch to {smartRead.suggestedCategory.label}?</span>
+                            </button>
+                          )}
+                        </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {CATEGORIES.map((c) => (
                             <button
                               type="button"
                               key={c.id}
-                              onClick={() => setForm({ ...form, category: c.id })}
+                              onClick={() => {
+                                setCategoryLocked(true);
+                                setAutoDetected((a) => ({ ...a, category: false }));
+                                setForm((prev) => ({ ...prev, category: c.id }));
+                              }}
                               className={`p-3 rounded-xl border text-left text-xs sm:text-sm transition-colors cursor-pointer ${
                                 form.category === c.id
                                   ? 'bg-surface-3 border-line-strong font-medium text-fg shadow-xs'
@@ -387,7 +556,8 @@ export default function QueryPage({ onNavigate, onOpenRegister }) {
                             required
                             placeholder="e.g. H.E. / Dr. / Founder Name"
                             value={form.fullName}
-                            onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                            onFocus={warmQueryConnection}
+                            onChange={(e) => setForm((prev) => ({ ...prev, fullName: e.target.value }))}
                             className="w-full h-11 px-3 rounded-[10px] bg-surface-2 border border-line text-[15px] text-fg placeholder:text-fg-3 focus:outline-none focus:border-gold-foil"
                           />
                         </div>
@@ -401,9 +571,15 @@ export default function QueryPage({ onNavigate, onOpenRegister }) {
                             required
                             placeholder="name@organization.com"
                             value={form.email}
-                            onChange={(e) => setForm({ ...form, email: e.target.value })}
-                            className="w-full h-11 px-3 rounded-[10px] bg-surface-2 border border-line text-[15px] text-fg placeholder:text-fg-3 focus:outline-none focus:border-gold-foil"
+                            onFocus={warmQueryConnection}
+                            onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
+                            className={`w-full h-11 px-3 rounded-[10px] bg-surface-2 border text-[15px] text-fg placeholder:text-fg-3 focus:outline-none ${
+                              emailInvalid ? 'border-negative' : 'border-line focus:border-gold-foil'
+                            }`}
                           />
+                          {emailInvalid && (
+                            <p className="mt-1 text-xs text-negative">Please enter a valid email address</p>
+                          )}
                         </div>
                       </div>
 
@@ -417,7 +593,7 @@ export default function QueryPage({ onNavigate, onOpenRegister }) {
                             type="tel"
                             placeholder="+91 98765 43210 or +971 50 123 4567"
                             value={form.phone}
-                            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                            onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
                             className="w-full h-11 px-3 rounded-[10px] bg-surface-2 border border-line text-[15px] text-fg placeholder:text-fg-3 focus:outline-none focus:border-gold-foil"
                           />
                         </div>
@@ -430,7 +606,7 @@ export default function QueryPage({ onNavigate, onOpenRegister }) {
                             type="text"
                             placeholder="e.g. Trade Council / Startup Entity"
                             value={form.organization}
-                            onChange={(e) => setForm({ ...form, organization: e.target.value })}
+                            onChange={(e) => setForm((prev) => ({ ...prev, organization: e.target.value }))}
                             className="w-full h-11 px-3 rounded-[10px] bg-surface-2 border border-line text-[15px] text-fg placeholder:text-fg-3 focus:outline-none focus:border-gold-foil"
                           />
                         </div>
@@ -438,18 +614,29 @@ export default function QueryPage({ onNavigate, onOpenRegister }) {
 
                       {/* Existing Registration ID (Optional) */}
                       <div>
-                        <label className="block text-sm font-medium text-fg mb-2">
-                          Existing Registration or Accreditation ID <span className="text-fg-3 font-normal">(optional)</span>
-                        </label>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <label className="block text-sm font-medium text-fg">
+                            Existing Registration or Accreditation ID <span className="text-fg-3 font-normal">(optional)</span>
+                          </label>
+                          {autoDetected.regId && form.regId && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/25">
+                              <Sparkles className="w-3 h-3" />
+                              <span>Detected from your text</span>
+                            </span>
+                          )}
+                        </div>
                         <input
                           type="text"
-                          placeholder="e.g. BMF.BC-SEO-00001 or BMF.BC-DGO-00001"
+                          placeholder="e.g. BMF.BC-SEO-00001 or BC.AIMF-00001"
                           value={form.regId}
-                          onChange={(e) => setForm({ ...form, regId: e.target.value })}
+                          onChange={(e) => {
+                            setAutoDetected((a) => ({ ...a, regId: false }));
+                            setForm((prev) => ({ ...prev, regId: e.target.value }));
+                          }}
                           className="w-full h-11 px-3 rounded-[10px] bg-surface-2 border border-line text-[15px] font-mono text-fg placeholder:text-fg-3 focus:outline-none focus:border-gold-foil"
                         />
                         <p className="mt-1 text-xs text-fg-3">
-                          If this query pertains to your startup showcase submission or VIP delegate pass, include your ID for instant lookup.
+                          Type your ID anywhere in your message or here for instant extraction and lookup.
                         </p>
                       </div>
 
@@ -463,24 +650,68 @@ export default function QueryPage({ onNavigate, onOpenRegister }) {
                           required
                           placeholder="Brief summary of inquiry"
                           value={form.subject}
-                          onChange={(e) => setForm({ ...form, subject: e.target.value })}
+                          onChange={(e) => handleInstantTextChange('subject', e.target.value)}
                           className="w-full h-11 px-3 rounded-[10px] bg-surface-2 border border-line text-[15px] text-fg placeholder:text-fg-3 focus:outline-none focus:border-gold-foil"
                         />
+                        {!form.subject.trim() && smartRead.suggestedSubject && (
+                          <button
+                            type="button"
+                            onClick={() => setForm((prev) => ({ ...prev, subject: smartRead.suggestedSubject }))}
+                            className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-gold-text hover:text-fg bg-surface-2 px-2.5 py-1 rounded-lg border border-gold-foil/30 cursor-pointer"
+                          >
+                            <Zap className="w-3 h-3" />
+                            <span>Use detected subject: “{smartRead.suggestedSubject}”</span>
+                          </button>
+                        )}
                       </div>
 
                       {/* Message */}
                       <div>
-                        <label className="block text-sm font-medium text-fg mb-2">
-                          Detailed Inquiry <span className="text-coral-text">*</span>
-                        </label>
+                        <div className="flex items-baseline justify-between gap-3 mb-2">
+                          <label className="block text-sm font-medium text-fg">
+                            Detailed Inquiry <span className="text-coral-text">*</span>
+                          </label>
+                          <span className="text-xs font-mono text-fg-3 tabular-nums">
+                            {smartRead.wordCount} words · {smartRead.charCount}/5000
+                          </span>
+                        </div>
                         <textarea
                           rows={4}
                           required
-                          placeholder="Please provide full details of your inquiry, delegation requirements, or specific requests..."
+                          maxLength={5000}
+                          placeholder="Write your query — category, reference ID, and matching answers update automatically as you type..."
                           value={form.message}
-                          onChange={(e) => setForm({ ...form, message: e.target.value })}
+                          onChange={(e) => handleInstantTextChange('message', e.target.value)}
                           className="w-full p-3 rounded-[10px] bg-surface-2 border border-line text-[15px] text-fg placeholder:text-fg-3 focus:outline-none focus:border-gold-foil resize-y"
                         />
+
+                        {smartRead.detectedUrgent && !form.urgent && (
+                          <button
+                            type="button"
+                            onClick={() => setForm((prev) => ({ ...prev, urgent: true }))}
+                            className="mt-2 inline-flex items-center gap-1.5 text-xs text-coral-text bg-coral/10 border border-coral/30 px-3 py-1.5 rounded-lg hover:bg-coral/15 transition-colors cursor-pointer"
+                          >
+                            <Zap className="w-3.5 h-3.5" />
+                            <span>Urgency detected in your text — Mark High-Priority (4-hr SLA)?</span>
+                          </button>
+                        )}
+
+                        {instantFaqs.length > 0 && (
+                          <div className="mt-3 p-4 rounded-xl bg-surface-2 border border-gold-foil/30 space-y-2.5 animate-fade-in">
+                            <div className="flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-gold-text">
+                              <Sparkles className="w-3.5 h-3.5" />
+                              <span>Instant Answers While You Type</span>
+                            </div>
+                            <div className="space-y-2">
+                              {instantFaqs.map((faq) => (
+                                <div key={faq.q} className="p-3 rounded-lg bg-surface-1 border border-line">
+                                  <p className="text-xs font-medium text-fg">{faq.q}</p>
+                                  <p className="mt-1 text-xs text-fg-2 leading-relaxed">{faq.a}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* Urgent Protocol Priority Checkbox */}
@@ -488,7 +719,7 @@ export default function QueryPage({ onNavigate, onOpenRegister }) {
                         <input
                           type="checkbox"
                           checked={form.urgent}
-                          onChange={(e) => setForm({ ...form, urgent: e.target.checked })}
+                          onChange={(e) => setForm((prev) => ({ ...prev, urgent: e.target.checked }))}
                           className="mt-1 h-4 w-4 rounded border-line text-coral accent-coral focus:ring-0"
                         />
                         <div>
@@ -506,17 +737,19 @@ export default function QueryPage({ onNavigate, onOpenRegister }) {
                       <div className="pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                         <button
                           type="submit"
-                          disabled={status === 'submitting'}
-                          className="btn-primary h-12 px-8 text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                          disabled={status === 'submitting' || !canSubmit}
+                          className="btn-primary h-12 px-8 text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-60"
                         >
                           <Send className="w-4 h-4" />
-                          {status === 'submitting' ? 'Logging Ticket…' : 'Submit Official Inquiry'}
+                          {status === 'submitting' ? 'Submitting…' : 'Submit Official Inquiry'}
                         </button>
 
                         {status === 'failed' ? (
                           <span className="text-sm text-negative" role="alert">We could not send your inquiry. Check your connection and try again.</span>
                         ) : (
-                          <span className="text-xs text-fg-3 font-mono text-center sm:text-right">Generates [BMF.BC-QRY-•••••]</span>
+                          <span className="text-xs text-fg-3 font-mono text-center sm:text-right">
+                            {canSubmit ? 'Pre-warmed · Ready for instant dispatch' : 'Generates [BMF.BC-QRY-•••••]'}
+                          </span>
                         )}
                       </div>
                     </div>

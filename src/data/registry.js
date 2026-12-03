@@ -106,8 +106,46 @@ export async function submitRegistration(type, record) {
   return ref;
 }
 
-/* Save a helpdesk inquiry: { fullName, email, phone, organization, country, regId, category, dept, subject, message, urgent } */
-export async function submitQuery(record) {
+/* Save a helpdesk inquiry with pre-warmed auth & non-blocking fast confirmation. */
+let queryWarmPromise = null;
+
+export function warmQueryConnection() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (!queryWarmPromise) {
+    queryWarmPromise = ensureSignedIn()
+      .then(async (user) => {
+        // Pre-warm the Firestore channel and counter cache before submit is clicked
+        getDoc(doc(db, 'counters', 'QRY')).catch(() => {});
+        return user;
+      })
+      .catch(() => {
+        queryWarmPromise = null;
+        return null;
+      });
+  }
+  return queryWarmPromise;
+}
+
+function replaceLocalQueryRef(oldRef, newRef, updatedRecord) {
+  try {
+    const list = getLocalQueries().filter((item) => item.id !== oldRef && item.ref !== oldRef);
+    const nextItem = { ...updatedRecord, id: newRef, ref: newRef };
+    const idx = list.findIndex((item) => item.id === newRef || item.ref === newRef);
+    if (idx >= 0) list[idx] = { ...list[idx], ...nextItem };
+    else list.unshift(nextItem);
+    localStorage.setItem(LOCAL_QUERIES_KEY, JSON.stringify(list));
+  } catch { /* ignore */ }
+
+  const cacheIdx = cache.queries.findIndex((q) => q.id === oldRef || q.ref === oldRef);
+  if (cacheIdx >= 0) {
+    cache.queries[cacheIdx] = { ...cache.queries[cacheIdx], ...updatedRecord, id: newRef, ref: newRef };
+  }
+  notify();
+}
+
+const FAST_QUERY_WAIT_MS = 1200;
+
+export async function submitQuery(record, { onTicketAssigned } = {}) {
   const flags = getLocalFlags();
   const counterKey = 'babc_counter_QRY';
   let nextNum = 1;
@@ -118,24 +156,29 @@ export async function submitQuery(record) {
   } catch { /* storage unavailable */ }
   const localRef = `BMF.BC-QRY-${String(nextNum).padStart(5, '0')}`;
 
+  // Clamp optional strings to firestore.rules limits so writes never bounce
+  const cleanRecord = {
+    fullName: String(record.fullName || record.name || 'Anonymous Inquirer').trim().slice(0, 120),
+    email: String(record.email || '').trim().slice(0, 254),
+    message: String(record.message || '').trim().slice(0, 5000),
+    phone: String(record.phone || '').trim().slice(0, 30),
+    organization: String(record.organization || record.organisation || '').trim().slice(0, 200),
+    country: String(record.country || 'India').trim().slice(0, 80),
+    regId: String(record.regId || '').trim().slice(0, 40),
+    category: String(record.category || 'General Conclave Inquiry').trim().slice(0, 80),
+    dept: String(record.dept || 'Secretariat Helpdesk').trim().slice(0, 120),
+    subject: String(record.subject || 'Conclave General Query').trim().slice(0, 200),
+    urgent: !!record.urgent,
+  };
+
   const queryRecord = {
-    ...record,
+    ...cleanRecord,
     id: localRef,
     ref: localRef,
     type: 'query',
-    name: record.fullName || record.name || 'Anonymous Inquirer',
-    fullName: record.fullName || record.name || '',
-    email: record.email || '',
-    phone: record.phone || '',
-    organisation: record.organization || record.organisation || '—',
-    organization: record.organization || record.organisation || '—',
-    country: record.country || 'India',
-    regId: record.regId || '',
-    category: record.category || 'General Conclave Inquiry',
-    dept: record.dept || 'Secretariat Helpdesk',
-    subject: record.subject || 'Conclave General Query',
-    message: record.message || '',
-    urgent: !!record.urgent,
+    name: cleanRecord.fullName,
+    organisation: cleanRecord.organization || '—',
+    organization: cleanRecord.organization || '—',
     status: 'received',
     flagged: flags[localRef] !== undefined ? flags[localRef] : false,
     submittedAt: new Date().toISOString(),
@@ -148,20 +191,26 @@ export async function submitQuery(record) {
   }
   notify();
 
-  try {
-    const firestoreRef = await saveWithRef('query', record);
-    if (firestoreRef && firestoreRef !== localRef) {
-      queryRecord.id = firestoreRef;
-      queryRecord.ref = firestoreRef;
-      saveLocalQuery(queryRecord);
-      notify();
+  const syncPromise = saveWithRef('query', cleanRecord)
+    .then((firestoreRef) => {
+      if (firestoreRef && firestoreRef !== localRef) {
+        replaceLocalQueryRef(localRef, firestoreRef, queryRecord);
+        onTicketAssigned?.(firestoreRef);
+      }
       return firestoreRef;
-    }
-  } catch (err) {
-    console.warn('Firestore write noted; query preserved in local registry:', err);
-  }
+    })
+    .catch((err) => {
+      console.warn('Firestore write noted; query preserved in local registry:', err);
+      return localRef;
+    });
 
-  return localRef;
+  // Race against a tight threshold so slow networks don't stall the submit button
+  const winner = await Promise.race([
+    syncPromise,
+    new Promise((resolve) => setTimeout(() => resolve(null), FAST_QUERY_WAIT_MS)),
+  ]);
+
+  return winner || localRef;
 }
 
 /* Submit an application for an upcoming conclave event / pitch / deal-room slot */

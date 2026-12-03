@@ -1,19 +1,46 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  MessageSquare, X, Send, Search, Check, Copy, ExternalLink,
-  HelpCircle, ChevronRight, ShieldCheck, AlertCircle
+  MessageSquare, X, Send, Check, ExternalLink,
+  ShieldCheck, Sparkles, RotateCcw
 } from 'lucide-react';
 import { STATUS_TEXT } from '../pages/QueryPage';
-import { submitQuery, findMyRecord } from '../data/registry';
+import { submitQuery, findMyRecord, warmQueryConnection } from '../data/registry';
 import { hasAccepted, accept, TERMS_LINK } from '../data/terms';
+import { useAuth } from '../auth/AuthContext';
+import { QUERY_CATEGORIES, EMAIL_RE, analyzeQueryText } from '../data/querySmartReader';
+
+const CONCIERGE_DRAFT_KEY = 'bc-concierge-draft';
+
+const EMPTY_CONCIERGE = {
+  categoryId: 'general',
+  name: '',
+  email: '',
+  message: '',
+  categoryLocked: false,
+};
+
+function loadConciergeDraft() {
+  if (typeof localStorage === 'undefined') return EMPTY_CONCIERGE;
+  try {
+    const raw = localStorage.getItem(CONCIERGE_DRAFT_KEY);
+    if (!raw) return EMPTY_CONCIERGE;
+    return { ...EMPTY_CONCIERGE, ...JSON.parse(raw) };
+  } catch {
+    return EMPTY_CONCIERGE;
+  }
+}
 
 export default function QueryConciergeModal({ onNavigate }) {
+  const { user } = useAuth();
+  const initialDraft = useMemo(() => loadConciergeDraft(), []);
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState('quick'); // 'quick' | 'track' | 'success'
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [message, setMessage] = useState('');
-  const [category, setCategory] = useState('General Inquiry');
+  const [name, setName] = useState(initialDraft.name);
+  const [email, setEmail] = useState(initialDraft.email);
+  const [message, setMessage] = useState(initialDraft.message);
+  const [categoryId, setCategoryId] = useState(initialDraft.categoryId);
+  const [categoryLocked, setCategoryLocked] = useState(initialDraft.categoryLocked);
+  const [autoRouted, setAutoRouted] = useState(false);
   const [ticketId, setTicketId] = useState('');
   const [copied, setCopied] = useState(false);
   const [sending, setSending] = useState(false);
@@ -25,16 +52,80 @@ export default function QueryConciergeModal({ onNavigate }) {
   const [lookupResult, setLookupResult] = useState(null);
   const [searched, setSearched] = useState(false);
 
+  // Pre-warm Firebase Auth & Firestore channel the instant the concierge opens
+  useEffect(() => {
+    if (isOpen) warmQueryConnection();
+  }, [isOpen]);
+
+  // Autofill name and email from signed-in account if empty
+  useEffect(() => {
+    if (!user) return;
+    if (!name) setName(user.name || '');
+    if (!email) setEmail(user.email || '');
+  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Auto-save concierge draft on every change
+  useEffect(() => {
+    if (typeof localStorage === 'undefined' || mode === 'success') return;
+    try {
+      const hasDraft = Boolean(name.trim() || email.trim() || message.trim());
+      if (hasDraft) {
+        localStorage.setItem(CONCIERGE_DRAFT_KEY, JSON.stringify({ categoryId, name, email, message, categoryLocked }));
+      } else {
+        localStorage.removeItem(CONCIERGE_DRAFT_KEY);
+      }
+    } catch { /* storage unavailable */ }
+  }, [categoryId, name, email, message, categoryLocked, mode]);
+
+  const smartRead = useMemo(() => analyzeQueryText({ message }), [message]);
+  const hasDraft = Boolean(name.trim() || email.trim() || message.trim());
+  const canSubmit = Boolean(name.trim() && EMAIL_RE.test(email.trim()) && message.trim() && agreed);
+
+  const handleMessageChange = (val) => {
+    warmQueryConnection();
+    setMessage(val);
+    const analysis = analyzeQueryText({ message: val });
+    if (!categoryLocked && analysis.suggestedCategoryId && analysis.suggestedCategoryId !== categoryId) {
+      setCategoryId(analysis.suggestedCategoryId);
+      setAutoRouted(true);
+    }
+  };
+
+  const clearDraft = () => {
+    setName(user?.name || '');
+    setEmail(user?.email || '');
+    setMessage('');
+    setCategoryId('general');
+    setCategoryLocked(false);
+    setAutoRouted(false);
+    try { localStorage.removeItem(CONCIERGE_DRAFT_KEY); } catch { /* ignore */ }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name || !email || !message || !agreed) return;
+    if (!canSubmit) return;
     accept('query');
     setSending(true);
     setSendError('');
+    const catObj = QUERY_CATEGORIES.find((c) => c.id === categoryId);
+    const catLabel = catObj?.label || 'General Conclave Inquiry';
     try {
-      const newTicket = await submitQuery({
-        fullName: name, email, category, message, subject: category, dept: 'Secretariat Fast-Track Desk', urgent: false,
-      });
+      const newTicket = await submitQuery(
+        {
+          fullName: name.trim(),
+          email: email.trim(),
+          category: catLabel,
+          dept: catObj?.dept || 'Secretariat Fast-Track Desk',
+          regId: smartRead.detectedRegId,
+          subject: smartRead.suggestedSubject || catLabel,
+          message: message.trim(),
+          urgent: smartRead.detectedUrgent,
+        },
+        {
+          onTicketAssigned: (serverRef) => setTicketId(serverRef),
+        }
+      );
+      try { localStorage.removeItem(CONCIERGE_DRAFT_KEY); } catch { /* ignore */ }
       setTicketId(newTicket);
       setMode('success');
     } catch {
@@ -133,18 +224,45 @@ export default function QueryConciergeModal({ onNavigate }) {
           <div className="p-4 sm:p-5 overflow-y-auto flex-1 text-sm">
             {mode === 'quick' && (
               <form onSubmit={handleSubmit} className="space-y-3.5">
+                {hasDraft && (
+                  <div className="flex items-center justify-between text-[11px] text-fg-3 pb-1">
+                    <span className="inline-flex items-center gap-1 text-emerald-500 font-mono">
+                      <Check className="w-3 h-3" />
+                      Draft auto-saved
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearDraft}
+                      className="inline-flex items-center gap-1 hover:text-coral transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Clear
+                    </button>
+                  </div>
+                )}
+
                 <div>
-                  <label className="block text-xs font-medium text-fg-2 mb-1">Inquiry Department</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-medium text-fg-2">Inquiry Department</label>
+                    {autoRouted && !categoryLocked && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-mono text-gold-text">
+                        <Sparkles className="w-2.5 h-2.5" />
+                        Auto-routed
+                      </span>
+                    )}
+                  </div>
                   <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
+                    value={categoryId}
+                    onChange={(e) => {
+                      setCategoryId(e.target.value);
+                      setCategoryLocked(true);
+                      setAutoRouted(false);
+                    }}
                     className="w-full h-9 px-2.5 rounded-lg bg-surface-2 border border-line text-xs text-fg focus:outline-none focus:border-gold-foil cursor-pointer"
                   >
-                    <option value="Startup Showcase">Startup Showcase (BMF.BC-SEO)</option>
-                    <option value="B2B Matchmaking">B2B Deal Rooms & Matchmaking</option>
-                    <option value="Exhibition Stalls">Exhibition Stalls & Pavilions</option>
-                    <option value="Diplomatic Protocol">Diplomatic Protocol & Visas</option>
-                    <option value="General Inquiry">General Conclave Inquiry</option>
+                    {QUERY_CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -156,6 +274,7 @@ export default function QueryConciergeModal({ onNavigate }) {
                       required
                       placeholder="Your Name"
                       value={name}
+                      onFocus={warmQueryConnection}
                       onChange={(e) => setName(e.target.value)}
                       className="w-full h-9 px-2.5 rounded-lg bg-surface-2 border border-line text-xs text-fg placeholder:text-fg-3 focus:outline-none focus:border-gold-foil"
                     />
@@ -167,6 +286,7 @@ export default function QueryConciergeModal({ onNavigate }) {
                       required
                       placeholder="you@domain.com"
                       value={email}
+                      onFocus={warmQueryConnection}
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full h-9 px-2.5 rounded-lg bg-surface-2 border border-line text-xs text-fg placeholder:text-fg-3 focus:outline-none focus:border-gold-foil"
                     />
@@ -174,15 +294,25 @@ export default function QueryConciergeModal({ onNavigate }) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-fg-2 mb-1">Your Query *</label>
+                  <div className="flex items-baseline justify-between mb-1">
+                    <label className="block text-xs font-medium text-fg-2">Your Query *</label>
+                    <span className="text-[10px] font-mono text-fg-3 tabular-nums">{smartRead.charCount}/5000</span>
+                  </div>
                   <textarea
                     rows={3}
                     required
-                    placeholder="Describe your inquiry or question..."
+                    maxLength={5000}
+                    placeholder="Write your query — department & ID are read automatically as you type..."
                     value={message}
-                    onChange={(e) => setMessage(e.target.value)}
+                    onChange={(e) => handleMessageChange(e.target.value)}
                     className="w-full p-2.5 rounded-lg bg-surface-2 border border-line text-xs text-fg placeholder:text-fg-3 focus:outline-none focus:border-gold-foil resize-none"
                   />
+                  {smartRead.detectedRegId && (
+                    <p className="mt-1 text-[11px] font-mono text-emerald-500 flex items-center gap-1">
+                      <Sparkles className="w-3 h-3" />
+                      <span>Linked ID detected: {smartRead.detectedRegId}</span>
+                    </p>
+                  )}
                 </div>
 
                 <label className="flex items-start gap-2 text-xs text-fg-2 cursor-pointer">
@@ -195,8 +325,8 @@ export default function QueryConciergeModal({ onNavigate }) {
                 {sendError && <p className="text-xs text-negative" role="alert">{sendError}</p>}
                 <button
                   type="submit"
-                  disabled={sending || !agreed}
-                  className="w-full btn-primary h-10 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer mt-1 whitespace-nowrap"
+                  disabled={sending || !canSubmit}
+                  className="w-full btn-primary h-10 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer mt-1 whitespace-nowrap disabled:opacity-60"
                 >
                   <Send className="w-3.5 h-3.5" />
                   {sending ? 'Sending…' : 'Submit Query (Issue Ticket)'}
@@ -265,7 +395,10 @@ export default function QueryConciergeModal({ onNavigate }) {
                 </div>
 
                 <button
-                  onClick={() => { setMode('quick'); setName(''); setEmail(''); setMessage(''); }}
+                  onClick={() => {
+                    setMode('quick');
+                    clearDraft();
+                  }}
                   className="btn-secondary h-8 px-4 text-xs cursor-pointer"
                 >
                   Send another message
