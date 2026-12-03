@@ -1,16 +1,14 @@
 /*
-  AIMF (Atal Innovation Multilateral Forum & Cultural Pavilion) Accreditation Form.
-  Organised by Bharat Mahotsav Festivals LLP in strategic alliance with IACCIA.
-  Complimentary accreditation for artists, cultural organizations, creative studios,
-  media producers, and sovereign delegates. No registration fee / payment required.
+  Bharat Connect AIMF (Atal Innovation Multilateral Forum) Registration.
+  Exact mirror of the Startup Showcase registration form (Bharat Mahotsav Festivals LLP),
+  offered on a complimentary (₹0 / free) basis without a payment step.
 */
 
 export { TERMS_PDF as TERMS_URL } from './registrationTerms';
 
 export const ORGANISER = {
   name: 'Bharat Mahotsav Festivals LLP',
-  alliance: 'India-Arab Chamber of Commerce and Industry (IACCIA)',
-  email: 'aimf@bharatconnect.live',
+  email: 'info@bharatconnect.live',
   phone: '+91 92174 00624',
   phoneHref: 'tel:+919217400624',
   website: 'bharatmahotsavfestivals.com',
@@ -18,109 +16,67 @@ export const ORGANISER = {
 };
 
 export const EVENT = {
-  title: 'Atal Innovation Multilateral Forum (AIMF): Cultural Diplomacy, Music & Creative Economy Conclave',
+  title: 'Atal Innovation Multilateral Forum (AIMF): Scale your innovation globally at the Bharat Arab Business Conclave',
   byline: 'Bharat Connect x IACCIA, an initiative of Bharat Mahotsav Festivals LLP',
-  venue: 'Yashobhoomi (IICC), Dwarka, New Delhi',
+  venue: 'Yashobhoomi, Dwarka, New Delhi',
   dates: '18 and 19 December 2026',
-  pavilion: 'AIMF Cultural & Media Pavilion (Hall 4 & Grand Auditorium)',
-  admission: 'Complimentary upon official accreditation',
+  pavilion: 'AIMF Pavilion',
+  admission: 'Complimentary (₹0)',
 };
 
 export const DOCUMENTS = [
-  { title: 'Entity / Troupe details', text: 'Name and profile of your cultural organization, troupe, studio, or enterprise' },
-  { title: 'Official identification', text: 'PAN, CIN, Tax ID or Passport number of the lead representative or entity' },
-  { title: 'Showcase & artistic profile', text: 'Summary of your performance, cultural showcase, or co-production project' },
-  { title: 'Portfolio / Showreel links', text: 'Google Drive, YouTube, or web link to lookbooks, performance videos, or deck' },
+  { title: 'Entity details', text: 'Name and type of registered business entity' },
+  { title: 'PAN details', text: 'PAN of the entity or proprietor, as applicable' },
+  { title: 'Startup profile', text: 'A brief description of your startup, its offerings and key differentiators' },
+  { title: 'Registration fee', text: 'Complimentary (₹0) — no payment required for AIMF registration' },
 ];
 
-export const DESIGNATIONS = [
-  'Artistic Director / Troupe Lead',
-  'Founder / CEO / Studio Head',
-  'Cultural Delegate / Diplomatic Officer',
-  'Master Artist / Musician / Performer',
-  'Authorised Representative',
-];
+export const DESIGNATIONS = ['Founder', 'Co-founder', 'CEO', 'Authorised Representative'];
 
 export const ENTITY_TYPES = [
-  'Cultural Organisation / Society / Trust',
-  'Performing Arts Troupe / Musical Ensemble',
-  'Media Production Studio / OTT Network',
-  'Creative Agency / Architecture & Design Studio',
-  'Private Limited Enterprise',
-  'Independent Artist / Cultural Practitioner',
-  'Government / Sovereign Cultural Mission',
+  'Private Limited Company',
+  'Limited Liability Partnership (LLP)',
+  'One Person Company',
+  'Partnership Firm',
+  'Sole Proprietorship',
   'Other',
 ];
 
-export const COUNTRIES = [
-  'India',
-  'United Arab Emirates',
-  'Saudi Arabia',
-  'Qatar',
-  'Oman',
-  'Egypt',
-  'Kuwait',
-  'Bahrain',
-  'Jordan',
-  'Morocco',
-  'Algeria',
-  'Tunisia',
-  'Iraq',
-  'Lebanon',
-  'International / Other',
-];
-
+// value and label match Startup registration sectors
 export const SECTORS = [
-  { value: 'Music & Performing Arts: Classical, Sufi, Maqam, Folk, Fusion, Symphonic', label: 'Music & Performing Arts', hint: 'Classical, Sufi, Maqam, folk, orchestral, fusion' },
-  { value: 'Film, Cinema & OTT Streaming: Co-productions, Distribution, Rights licensing', label: 'Film & OTT Streaming', hint: 'Co-productions, distribution, streaming rights' },
-  { value: 'Media, Broadcasting & Digital Content: Virtual production, Podcasts, Creators', label: 'Media & Digital Content', hint: 'Virtual production, podcasts, creator economies' },
-  { value: 'Creative Tech, Animation & Gaming: VFX, Immersive Media, Virtual Heritage', label: 'Creative Tech & Gaming', hint: 'VFX, gaming studios, immersive digital heritage' },
-  { value: 'Art, Calligraphy & Design: Arabic calligraphy, Indian fine arts, Sculpture', label: 'Art, Calligraphy & Design', hint: 'Calligraphy, contemporary arts, sculptural crafts' },
-  { value: 'Textiles, Handlooms & High Fashion: Silk corridors, Traditional couture, Weaves', label: 'Textiles & Fashion Corridors', hint: 'Silk corridors, couture, artisanal luxury weaves' },
-  { value: 'Cultural Heritage & Museum Conservation: Archaeology, Archives, Artefacts', label: 'Heritage & Museum Exchange', hint: 'Archaeology, archives, museum artefact loans' },
-  { value: 'Gastronomy & Culinary Diplomacy: Spice routes, Heritage cuisine, Coffee diplomacy', label: 'Gastronomy & Culinary Arts', hint: 'Spice routes, heritage gastronomy, coffee diplomacy' },
-  { value: 'Publishing, Literature & Translation: Bilateral translation, Poetry, Academic exchange', label: 'Literature & Translation', hint: 'Bilateral translation, poetry, academic pacts' },
-  { value: 'Cultural Tourism & Bilateral Festivals: Heritage routes, Festival partnerships', label: 'Cultural Tourism & Festivals', hint: 'Bilateral festival circuits and heritage tours' },
+  { value: 'AgriTech : Agriculture, Animal Husbandry, Food processing', label: 'AgriTech', hint: 'Agriculture, animal husbandry, food processing' },
+  { value: 'FinTech: includes InsurTech, financial literacy, digital lending', label: 'FinTech', hint: 'InsurTech, financial literacy, digital lending' },
+  { value: 'HealthTech: Health and Wellness, MedTech, diagnostics', label: 'HealthTech', hint: 'Health and wellness, MedTech, diagnostics' },
+  { value: 'EdTech: education and skill development', label: 'EdTech', hint: 'Education and skill development' },
+  { value: 'Enterprise Tech and SaaS: B2B software, enterprise applications', label: 'Enterprise tech and SaaS', hint: 'B2B software, enterprise applications' },
+  { value: 'Deep Tech: AI/ML, IoT, Robotics, Blockchain', label: 'Deep tech', hint: 'AI/ML, IoT, robotics, blockchain' },
+  { value: 'Industry 4.0 and Manufacturing: advanced and smart manufacturing', label: 'Industry 4.0 and manufacturing', hint: 'Advanced and smart manufacturing' },
+  { value: 'CleanTech and Renewable Energy: energy, environment, sustainability', label: 'CleanTech and renewable energy', hint: 'Energy, environment, sustainability' },
+  { value: 'Consumer, Retail and E-commerce', label: 'Consumer, retail and e-commerce' },
+  { value: 'Textiles, Fashion and Craft-Tech', label: 'Textiles, fashion and craft-tech' },
+  { value: 'Travel, Transport and Logistics', label: 'Travel, transport and logistics' },
+  { value: 'Media and Entertainment', label: 'Media and entertainment' },
+  { value: 'Space and Defence Tech: Drone Technology, UAVs, aerial logistics, precision agriculture, surveillance and mapping applications', label: 'Space and defence tech', hint: 'Drones, UAVs, aerial logistics, precision agriculture, surveillance and mapping' },
+  { value: 'Security, Risk Management and Enterprise Solutions', label: 'Security, risk management and enterprise solutions' },
 ];
 
-export const PARTICIPATION_TRACKS = [
-  'Main Stage Symphony / Auditorium Gala',
-  'Cultural Pavilion Exhibition Booth',
-  'Ministerial & Diplomatic Roundtable',
-  'Bilateral Deal Room & Co-Production Pitch',
-  'Masterclass / Workshop Session',
-  'Accredited Cultural Delegate',
-];
-
-export const REPRESENTATION_STATUS = [
-  'Official Sovereign / Embassy Delegation',
-  'Recognised Cultural / Industry Body',
-  'Independent Artist / Creative Enterprise',
-];
-
-export const HEARD_FROM = [
-  'Diplomatic Mission / Embassy',
-  'Bharat Mahotsav Festivals Announcement',
-  'Social Media & Digital Channels',
-  'Cultural Council / ICCR',
-  'Referral / Colleague',
-  'Event / Exhibition',
-  'Other',
-];
+export const STAGES = ['Idea', 'Prototype', 'MVP', 'Early revenue', 'Growth', 'Scale-up'];
+export const DPIIT_STATUS = ['Recognised', 'Applied', 'Not applied'];
+export const HEARD_FROM = ['Email', 'Social media', 'WhatsApp', 'Referral', 'Event or exhibition', 'Other'];
 
 export const TERMS_TEXT =
-  'I have read and agree to the Participation Guidelines of the Atal Innovation Multilateral Forum (AIMF) under Bharat Mahotsav Festivals LLP and IACCIA Secretariat. I understand that AIMF accreditation is complimentary, subject to scheduling, protocol approvals, stage curation, and Yashobhoomi venue security guidelines.';
-
+  'I have read and agree to the Registration Terms and Conditions of Bharat Mahotsav Festivals LLP. I understand that AIMF registration is complimentary (₹0), that the Registration is valid for two years or five Events, whichever is earlier, and that participation in each Event is subject to separate Event Terms.';
 export const DECLARATION_AUTHORITY =
-  'I confirm that I am authorised to submit this accreditation application on behalf of the artist, cultural troupe, or organization, and that all portfolio materials, credentials, and information provided are authentic, true and complete.';
-
+  'I confirm that I am authorised to submit this registration on behalf of the startup, and that all information and documents provided are true, accurate and complete. I understand that false or misleading information may lead to rejection or cancellation of the registration.';
 export const DECLARATION_DATA =
-  'I consent to Bharat Mahotsav Festivals LLP and IACCIA Secretariat using the details provided for accreditation, stage curation, protocol clearance, and delegate communications. I agree to receive official communications via email, telephone, and WhatsApp.';
+  'I consent to Bharat Mahotsav Festivals LLP using the information in this form for registration, verification, communication and management of events, and sharing it with event partners and investors where necessary for those purposes, in accordance with the Terms and Conditions and applicable Indian law. I agree to receive communications about events by email, telephone and WhatsApp.';
 
 export const VALIDATION = {
   email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
   phone: /^[+]?[0-9 -]{10,16}$/,
   pan: /^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/,
+  gstin: /^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z]$/,
   url: /^https:\/\/\S+\.\S+/,
   descriptionMaxChars: 800,
+  descriptionWords: [50, 100],
 };

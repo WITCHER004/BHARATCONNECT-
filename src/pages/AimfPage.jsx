@@ -333,7 +333,7 @@ export default function AimfPage({ onNavigate }) {
         return {
           id: r.id || r.ref,
           name: p.brand || r.organisation || r.name || 'Untitled AIMF Showcase',
-          track: p.track || r.detail || 'AIMF Cultural Accreditation',
+          track: p.stage || p.track || r.detail || 'AIMF Startup Showcase',
           pitch: p.pitch || r.pitch || '',
           sectors: sectorsList,
           country: p.country || r.country || 'India',

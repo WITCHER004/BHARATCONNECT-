@@ -1,46 +1,11 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
-import { 
-  Music, 
-  Globe2, 
-  Sparkles, 
-  Film, 
-  Compass, 
-  ArrowRight, 
-  ArrowLeft,
-  CheckCircle2, 
-  Calendar, 
-  MapPin, 
-  Users, 
-  ExternalLink,
-  Award,
-  Mic2,
-  Tv,
-  Palette,
-  Check,
-  Copy,
-  FileText,
-  Clock,
-  Printer,
-  Mail,
-  Phone,
-  Globe
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Check, Copy, ExternalLink, FileText, Mail, Phone, Globe, ArrowLeft, ArrowRight, Printer, CheckCircle2,
 } from 'lucide-react';
-import { 
-  ORGANISER, 
-  EVENT, 
-  DOCUMENTS, 
-  DESIGNATIONS, 
-  ENTITY_TYPES, 
-  COUNTRIES, 
-  SECTORS, 
-  PARTICIPATION_TRACKS, 
-  REPRESENTATION_STATUS, 
-  HEARD_FROM, 
-  TERMS_TEXT, 
-  DECLARATION_AUTHORITY, 
-  DECLARATION_DATA, 
-  VALIDATION,
-  TERMS_URL 
+import {
+  TERMS_URL, ORGANISER, EVENT, DOCUMENTS,
+  DESIGNATIONS, ENTITY_TYPES, SECTORS, STAGES, DPIIT_STATUS, HEARD_FROM,
+  TERMS_TEXT, DECLARATION_AUTHORITY, DECLARATION_DATA, VALIDATION,
 } from '../data/aimfForm';
 import SignInGate from '../auth/SignInGate';
 import { useAuth } from '../auth/AuthContext';
@@ -51,13 +16,14 @@ import AimfPage from './AimfPage';
 const DRAFT_KEY = 'bc-aimf-draft';
 const ICON = { className: 'w-4 h-4', strokeWidth: 1.5 };
 
+// Exact copy of Startup registration steps without the Registration fee (payment) step
 const STEPS = [
   { id: 'event', label: 'The event' },
   { id: 'founder', label: 'Applicant details' },
-  { id: 'startup', label: 'Entity & showcase' },
-  { id: 'legal', label: 'Accreditation' },
-  { id: 'pitch', label: 'Showcase materials' },
-  { id: 'terms', label: 'Guidelines & terms' },
+  { id: 'startup', label: 'Startup details' },
+  { id: 'legal', label: 'Legal and compliance' },
+  { id: 'pitch', label: 'Pitch materials' },
+  { id: 'terms', label: 'Terms and conditions' },
   { id: 'declaration', label: 'Declaration' },
   { id: 'review', label: 'Review and submit' },
 ];
@@ -65,9 +31,9 @@ const STEPS = [
 const EMPTY = {
   email: '',
   fullName: '', designation: '', designationOther: '', commEmail: '', phone: '', address: '',
-  entityName: '', brandNames: '', entityType: '', country: 'India', incorporationDate: '', sectors: [], sectorOther: '',
-  track: '', website: '', pitch: '', description: '',
-  pan: '', regNumber: '', representationStatus: '', ministryEndorsement: '',
+  entityName: '', brandNames: '', entityType: '', incorporationDate: '', sectors: [], sectorOther: '',
+  stage: '', website: '', pitch: '', description: '',
+  pan: '', regNumber: '', gstin: '', dpiitStatus: '', dpiitNumber: '', dpiitCertificate: '',
   pitchDeck: '', demoVideo: '', productImages: '', ipHeld: '', ipDetails: '',
   terms: false,
   declAuthority: false, declData: false, heardFrom: '',
@@ -76,10 +42,18 @@ const EMPTY = {
 const today = () => new Date().toISOString().slice(0, 10);
 const words = (s) => (s?.trim() ? s.trim().split(/\s+/).length : 0);
 
+const VALID_SECTOR_VALUES = new Set([...SECTORS.map((s) => s.value), '__other']);
+
 function loadDraft() {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
-    return raw ? { ...EMPTY, ...JSON.parse(raw) } : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return {
+      ...EMPTY,
+      ...parsed,
+      sectors: Array.isArray(parsed.sectors) ? parsed.sectors.filter((s) => VALID_SECTOR_VALUES.has(s)) : [],
+    };
   } catch {
     return null;
   }
@@ -87,12 +61,12 @@ function loadDraft() {
 
 /* ── validation, per step ───────────────────────────── */
 
-function validateStep(stepIndex, v) {
+function validateStep(step, v) {
   const e = {};
   const req = (k, msg = 'This field is required') => { if (!String(v[k] ?? '').trim()) e[k] = msg; };
   const url = (k) => { if (v[k]?.trim() && !VALIDATION.url.test(v[k].trim())) e[k] = 'Please enter a valid link starting with https://'; };
 
-  switch (STEPS[stepIndex].id) {
+  switch (STEPS[step].id) {
     case 'event':
       req('email');
       if (v.email && !VALIDATION.email.test(v.email.trim())) e.email = 'Please enter a valid email address';
@@ -108,20 +82,25 @@ function validateStep(stepIndex, v) {
       req('address');
       break;
     case 'startup':
-      req('entityName', 'Please enter your cultural entity or troupe name');
-      req('brandNames', 'Please enter your brand or performing name');
-      req('entityType', 'Please choose the type of organization');
-      req('country', 'Please choose your country of origin');
-      if (!v.sectors?.length) e.sectors = 'Please choose at least one creative sector';
+      req('entityName');
+      req('brandNames');
+      req('entityType', 'Please choose the type of entity');
+      req('incorporationDate');
+      if (v.incorporationDate > today()) e.incorporationDate = 'The date cannot be in the future';
+      if (!v.sectors?.length) e.sectors = 'Please tick at least one sector';
       if (v.sectors?.includes('__other') && !v.sectorOther?.trim()) e.sectorOther = 'Please describe your sector';
-      req('track', 'Please choose your participation track');
+      req('stage', 'Please choose a stage');
       url('website');
       req('description');
-      if (v.description?.length > VALIDATION.descriptionMaxChars) e.description = 'Your description is too long. Please shorten it';
+      if (v.description?.length > VALIDATION.descriptionMaxChars) e.description = 'Your response is too long. Please shorten it';
       break;
     case 'legal':
-      req('pan', 'Please enter your registration, Tax ID, or PAN number');
-      req('representationStatus', 'Please choose your representation status');
+      req('pan');
+      if (v.pan && !VALIDATION.pan.test(v.pan.trim())) e.pan = 'Please enter a valid 10-character PAN';
+      req('regNumber');
+      if (v.gstin?.trim() && !VALIDATION.gstin.test(v.gstin.trim())) e.gstin = 'Please enter a valid 15-character GSTIN';
+      req('dpiitStatus', 'Please choose an option');
+      url('dpiitCertificate');
       break;
     case 'pitch':
       url('pitchDeck');
@@ -130,7 +109,7 @@ function validateStep(stepIndex, v) {
       req('ipHeld', 'Please choose an option');
       break;
     case 'terms':
-      if (!v.terms) e.terms = 'Please accept the participation guidelines to continue';
+      if (!v.terms) e.terms = 'Please accept the terms to continue';
       break;
     case 'declaration':
       if (!v.declAuthority) e.declAuthority = 'This declaration is mandatory';
@@ -141,7 +120,7 @@ function validateStep(stepIndex, v) {
   return e;
 }
 
-/* ── input wrappers ─────────────────────────────────── */
+/* ── fields ─────────────────────────────────────────── */
 
 const inputCls = (err) =>
   `w-full h-11 px-3 rounded-[10px] bg-surface-2 border text-[15px] text-fg placeholder:text-fg-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-coral/60 ${
@@ -261,13 +240,11 @@ function StepTitle({ title, intro }) {
   );
 }
 
-/* ── MAIN AIMF REGISTRATION PORTAL COMPONENT ─────────── */
+/* ── the portal ─────────────────────────────────────── */
 
-export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
+export default function AimfRegistrationPage({ onNavigate }) {
   const { user } = useAuth();
   const [myAccreditations, setMyAccreditations] = useState([]);
-
-  // Form State
   const [formOpen, setFormOpen] = useState(() => !!loadDraft());
   const [values, setValues] = useState(() => loadDraft() ?? EMPTY);
   const [step, setStep] = useState(0);
@@ -281,7 +258,8 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
     }
   });
   const [copiedId, setCopiedId] = useState(false);
-  const formRef = useRef(null);
+  const [hasDraft] = useState(() => { const d = loadDraft(); return !!(d && (d.email || d.fullName || d.entityName)); });
+  const panelRef = useRef(null);
 
   useEffect(() => {
     if (!user) {
@@ -311,23 +289,21 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
     setErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
   };
 
-  // Save progress as they type
+  // save progress as they type
   useEffect(() => {
     if (status === 'sent') return;
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(values)); } catch { /* storage unavailable */ }
   }, [values, status]);
 
-  // Carry first email into communication email
+  // carry the first email into the communication email
   useEffect(() => {
-    if (step === 1 && !values.commEmail && values.email) {
-      setValues((v) => ({ ...v, commEmail: v.email }));
-    }
+    if (step === 1 && !values.commEmail && values.email) setValues((v) => ({ ...v, commEmail: v.email }));
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goTo = (i) => {
     setStep(i);
     setErrors({});
-    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
   const next = () => {
@@ -335,7 +311,7 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
     if (Object.keys(e).length) {
       setErrors(e);
       requestAnimationFrame(() => {
-        const first = formRef.current?.querySelector(`[data-field="${Object.keys(e)[0]}"]`);
+        const first = panelRef.current?.querySelector(`[data-field="${Object.keys(e)[0]}"]`);
         first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         first?.querySelector('input, textarea, select')?.focus({ preventScroll: true });
       });
@@ -363,19 +339,12 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
         name: values.fullName,
         email: values.commEmail || values.email,
         organisation: values.entityName || values.brandNames,
-        country: values.country || 'India',
-        detail: values.brandNames ? `Showcase: ${values.brandNames} · ${values.track || 'AIMF'}` : 'AIMF Cultural Accreditation',
+        country: 'India',
+        detail: values.brandNames ? `Brand: ${values.brandNames}` : 'AIMF startup showcase',
         sector: sectors.join(', '),
         phone: values.phone,
-        payment: 'Complimentary Accreditation · ₹0 (No Fee)',
-        profile: {
-          brand: values.brandNames || values.entityName,
-          sectors,
-          track: values.track,
-          country: values.country,
-          website: values.website,
-          pitch: values.pitch,
-        },
+        payment: 'Complimentary (₹0)',
+        profile: { brand: values.brandNames || values.entityName, sectors, stage: values.stage, website: values.website, pitch: values.pitch },
         details: values,
       });
     } catch {
@@ -396,7 +365,7 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
   };
 
   const clearForm = () => {
-    if (!window.confirm('Clear every response in this AIMF application?')) return;
+    if (!window.confirm('Clear every answer in this registration?')) return;
     setValues(EMPTY);
     setErrors({});
     setStep(0);
@@ -406,31 +375,31 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
   const v = values;
   const descWords = words(v.description);
 
-  /* ── Form Step Bodies (Payment completely omitted) ── */
+  /* ── step bodies (exact Startup form copy, free) ─── */
 
-  const renderStepBody = () => {
+  const body = () => {
     switch (STEPS[step].id) {
       case 'event':
         return (
           <>
             <StepTitle title="The upcoming event" intro={EVENT.byline} />
             <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
-              <div className="md:col-span-5 surface-card rounded-2xl p-6 border border-line-strong">
+              <div className="md:col-span-5 surface-card rounded-2xl p-6">
                 <div className="flex flex-wrap items-center gap-2 mb-3">
                   <span className="text-xs font-mono px-2.5 py-1 rounded bg-surface-3 text-gold-text border border-gold-foil/30">
-                    Complimentary Accreditation · No Payment
+                    Complimentary Registration · ₹0 (Free)
                   </span>
-                  <span className="text-xs font-mono text-fg-3">Hall 4 & Grand Auditorium</span>
                 </div>
-                <h3 className="font-serif text-xl sm:text-2xl font-medium text-fg leading-snug">{EVENT.title}</h3>
+                <h3 className="font-serif text-xl font-medium text-fg leading-snug">{EVENT.title}</h3>
                 <dl className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
                   <div><dt className="text-fg-3">Venue</dt><dd className="mt-1 text-fg">{EVENT.venue}</dd></div>
                   <div><dt className="text-fg-3">Dates</dt><dd className="mt-1 text-fg">{EVENT.dates}</dd></div>
                   <div><dt className="text-fg-3">Where</dt><dd className="mt-1 text-fg">{EVENT.pavilion}</dd></div>
                   <div><dt className="text-fg-3">Admission</dt><dd className="mt-1 text-gold-text font-semibold">{EVENT.admission}</dd></div>
                 </dl>
-                <p className="mt-6 text-sm text-fg-2 leading-relaxed border-t border-line/60 pt-4">
-                  Accredited artists, cultural troupes, and creative delegations receive access badges for plenary sessions, auditorium galas, and bilateral deal rooms at Yashobhoomi, New Delhi.
+                <p className="mt-6 text-sm text-fg-2 leading-relaxed">
+                  Registered startups receive full details of this event and of other upcoming events of {ORGANISER.name}.
+                  AIMF registration is complimentary (₹0), and each event's participation criteria and terms are shared after successful registration.
                 </p>
               </div>
             </div>
@@ -438,19 +407,27 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
             <h3 className="mt-10 text-sm font-medium text-fg">Keep these ready</h3>
             <ol className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
               {DOCUMENTS.map((d, i) => (
-                <li key={d.title} className="surface-card rounded-xl p-4 flex gap-3 border border-line">
+                <li key={d.title} className="surface-card rounded-xl p-4 flex gap-3">
                   <span className="ref-line text-gold-text pt-0.5">{String(i + 1).padStart(2, '0')}</span>
                   <span>
-                    <span className="block text-[15px] text-fg font-medium">{d.title}</span>
+                    <span className="block text-[15px] text-fg">{d.title}</span>
                     <span className="block mt-1 text-sm text-fg-2">{d.text}</span>
                   </span>
                 </li>
               ))}
             </ol>
 
+            <p className="mt-6 text-sm text-fg-2 leading-relaxed">
+              Registration is subject to the{' '}
+              <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" className="text-fg underline underline-offset-4 decoration-line-strong hover:decoration-fg">
+                Registration Terms and Conditions
+              </a>{' '}
+              of {ORGANISER.name}. Please read them before you begin.
+            </p>
+
             <div className="mt-10 max-w-md">
-              <Text id="email" label="Email" required type="email" autoComplete="email" placeholder="you@cultural-corridor.com"
-                hint="Your official email address" value={v.email} onChange={set('email')} error={errors.email} />
+              <Text id="email" label="Email" required type="email" autoComplete="email" placeholder="you@startup.com"
+                hint="Your email address" value={v.email} onChange={set('email')} error={errors.email} />
             </div>
           </>
         );
@@ -458,30 +435,30 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
       case 'founder':
         return (
           <>
-            <StepTitle title="Applicant & lead delegate details" intro="Please provide details of the lead artist, artistic director, or authorized representative submitting this application." />
+            <StepTitle title="Applicant / founder details" intro="Please give the details of the person submitting this registration." />
             <div className="grid grid-cols-1 gap-6">
               <Text id="fullName" label="Full name" required autoComplete="name" value={v.fullName} onChange={set('fullName')} error={errors.fullName} />
               <Choice
-                id="designation" label="Designation / Role" required columns={2}
+                id="designation" label="Designation" required columns={2}
                 options={[...DESIGNATIONS, { value: '__other', label: 'Other' }]}
                 value={v.designation} onChange={set('designation')} error={errors.designation}
                 other={v.designation === '__other' && (
                   <div className="mt-3 max-w-md">
                     <input aria-label="Your designation" value={v.designationOther} onChange={(e) => set('designationOther')(e.target.value)}
-                      placeholder="Your role / designation" className={inputCls(errors.designationOther)} />
+                      placeholder="Your designation" className={inputCls(errors.designationOther)} />
                     {errors.designationOther && <p className="mt-2 text-sm text-negative">{errors.designationOther}</p>}
                   </div>
                 )}
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <Text id="commEmail" label="Email address for communication" required type="email" autoComplete="email"
-                  hint="Your official Accreditation ID [BC.AIMF-numbers] and passes will be sent here"
+                  hint="Your unique Registration ID (BC.AIMF-numbers) and all official communications will be sent to this address"
                   value={v.commEmail} onChange={set('commEmail')} error={errors.commEmail} />
                 <Text id="phone" label="Phone / WhatsApp number" required type="tel" autoComplete="tel" placeholder="+91 98765 43210"
-                  hint="Include the international country code" value={v.phone} onChange={set('phone')} error={errors.phone} />
+                  hint="Include the country code if outside India" value={v.phone} onChange={set('phone')} error={errors.phone} />
               </div>
-              <Area id="address" label="Official address" required rows={3} autoComplete="street-address"
-                hint="Complete address of your cultural body, troupe, or organization"
+              <Area id="address" label="Address" required rows={3} autoComplete="street-address"
+                hint="Your complete business address, including city, state and country"
                 value={v.address} onChange={set('address')} error={errors.address} />
             </div>
           </>
@@ -490,45 +467,39 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
       case 'startup':
         return (
           <>
-            <StepTitle title="Cultural entity & showcase details" intro="Describe your troupe, production house, artistic studio, or cultural enterprise." />
+            <StepTitle title="Startup details" />
             <div className="grid grid-cols-1 gap-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <Text id="entityName" label="Cultural entity / Organisation / Troupe name" required
-                  hint="Official or registered name of your organization or ensemble"
+                <Text id="entityName" label="Business entity name" required autoComplete="organization"
+                  hint="As it appears in your certificate of incorporation or registration"
                   value={v.entityName} onChange={set('entityName')} error={errors.entityName} />
-                <Text id="brandNames" label="Performing name / Brand / Title of showcase" required
-                  hint="Stage name, project title, or brand under this entity"
+                <Text id="brandNames" label="Brand name(s) under the business entity" required
+                  hint="If the brand name is the same as the entity name, please repeat it"
                   value={v.brandNames} onChange={set('brandNames')} error={errors.brandNames} />
               </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <Field id="entityType" label="Type of entity" required error={errors.entityType}>
                   <select id="entityType" value={v.entityType} onChange={(e) => set('entityType')(e.target.value)}
                     aria-invalid={!!errors.entityType} className={`${inputCls(errors.entityType)} cursor-pointer`}>
-                    <option value="">Choose organization type</option>
+                    <option value="">Choose</option>
                     {ENTITY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </Field>
-
-                <Field id="country" label="Country of origin / Delegation corridor" required error={errors.country}>
-                  <select id="country" value={v.country} onChange={(e) => set('country')(e.target.value)}
-                    aria-invalid={!!errors.country} className={`${inputCls(errors.country)} cursor-pointer`}>
-                    {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </Field>
+                <Text id="incorporationDate" label="Date of incorporation / registration" required type="date" max={today()}
+                  value={v.incorporationDate} onChange={set('incorporationDate')} error={errors.incorporationDate} />
               </div>
 
               <fieldset data-field="sectors">
-                <legend className="text-sm font-medium text-fg">Creative sector / Art discipline<span className="text-coral-text"> *</span></legend>
-                <p className="mt-1 text-sm text-fg-2">Tick all that apply to your showcase</p>
+                <legend className="text-sm font-medium text-fg">Sector / industry<span className="text-coral-text"> *</span></legend>
+                <p className="mt-1 text-sm text-fg-2">Tick all that apply</p>
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {[...SECTORS, { value: '__other', label: 'Other' }].map((s) => {
-                    const on = v.sectors?.includes(s.value);
+                    const on = v.sectors.includes(s.value);
                     return (
                       <label key={s.value} className={`min-h-11 px-3 py-2 rounded-[10px] border flex items-start gap-3 cursor-pointer transition-colors ${
                         on ? 'bg-surface-3 border-fg' : 'bg-surface-2 border-line-strong hover:border-fg-3'}`}>
                         <input type="checkbox" checked={on} className="accent-teal-deep w-4 h-4 mt-1 shrink-0"
-                          onChange={() => set('sectors')(on ? v.sectors.filter((x) => x !== s.value) : [...(v.sectors || []), s.value])} />
+                          onChange={() => set('sectors')(on ? v.sectors.filter((x) => x !== s.value) : [...v.sectors, s.value])} />
                         <span>
                           <span className="block text-[15px] text-fg">{s.label}</span>
                           {s.hint && <span className="block text-sm text-fg-2">{s.hint}</span>}
@@ -537,34 +508,32 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
                     );
                   })}
                 </div>
-                {v.sectors?.includes('__other') && (
+                {v.sectors.includes('__other') && (
                   <div className="mt-3 max-w-md" data-field="sectorOther">
                     <input aria-label="Other sector" value={v.sectorOther} onChange={(e) => set('sectorOther')(e.target.value)}
-                      placeholder="Describe your creative discipline" className={inputCls(errors.sectorOther)} />
+                      placeholder="Your sector" className={inputCls(errors.sectorOther)} />
                     {errors.sectorOther && <p className="mt-2 text-sm text-negative">{errors.sectorOther}</p>}
                   </div>
                 )}
                 {errors.sectors && <p className="mt-2 text-sm text-negative" role="alert">{errors.sectors}</p>}
               </fieldset>
 
-              <Choice id="track" label="Preferred showcase format / Participation track" required columns={2} options={PARTICIPATION_TRACKS}
-                value={v.track} onChange={set('track')} error={errors.track} />
+              <Choice id="stage" label="Stage of the startup" required columns={3} options={STAGES}
+                value={v.stage} onChange={set('stage')} error={errors.stage} />
 
-              <Text id="website" label="Website / Portfolio / Social handle" type="url" placeholder="https://"
+              <Text id="website" label="Website / app link" type="url" placeholder="https://"
                 value={v.website} onChange={set('website')} error={errors.website} />
-              
-              <Text id="pitch" label="One-line elevator summary"
-                hint="Summarize your artistic showcase, performance, or bilateral co-production project in one clear sentence"
+              <Text id="pitch" label="One-line pitch (elevator pitch)"
+                hint="Describe your business, product or solution in one clear sentence: what you do, for whom, and the problem you solve"
                 value={v.pitch} onChange={set('pitch')} error={errors.pitch} />
-
               <Area
-                id="description" label="Detailed showcase description (50 to 100 words)" required rows={5}
+                id="description" label="Brief description (50 to 100 words)" required rows={6}
                 maxLength={VALIDATION.descriptionMaxChars}
-                hint="Describe the historical themes, performance lineup, technical requirements, or bilateral co-production objectives"
+                hint="What you offer, the problem you address, your target customers or users, and what makes your business distinctive"
                 value={v.description} onChange={set('description')} error={errors.description}
                 counter={
-                  <span className={`font-mono text-xs figure ${descWords && (descWords < 40 || descWords > 120) ? 'text-coral-text' : 'text-fg-3'}`}>
-                    {descWords} words · {v.description?.length || 0}/{VALIDATION.descriptionMaxChars}
+                  <span className={`font-mono text-xs figure ${descWords && (descWords < 50 || descWords > 100) ? 'text-coral-text' : 'text-fg-3'}`}>
+                    {descWords} words · {v.description.length}/{VALIDATION.descriptionMaxChars}
                   </span>
                 }
               />
@@ -576,27 +545,35 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
         return (
           <>
             <StepTitle
-              title="Accreditation & institutional profile"
-              intro="This information is used to authenticate your cultural or sovereign representation and facilitate protocol access at Yashobhoomi."
+              title="Legal and compliance"
+              intro="This information is used only to verify your startup registration under AIMF. Please do not provide any personal identity numbers or sensitive identification details of the founders."
             />
             <div className="grid grid-cols-1 gap-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <Text id="pan" label="PAN / Tax ID / Passport / Registration number" required
-                  hint="Official ID of entity or lead delegate"
+                <Text id="pan" label="PAN of the business entity" required hint="Format: ABCDE1234F" maxLength={10}
                   className={`${inputCls(errors.pan)} font-mono uppercase`}
                   value={v.pan} onChange={(x) => set('pan')(x.toUpperCase())} error={errors.pan} />
-                <Text id="regNumber" label="CIN / NGO Darpan / Society / License number"
-                  hint="Leave blank if registering as an independent artist"
+                <Text id="regNumber" label="CIN / LLPIN / registration number" required
                   className={`${inputCls(errors.regNumber)} font-mono`}
                   value={v.regNumber} onChange={set('regNumber')} error={errors.regNumber} />
               </div>
-
-              <Choice id="representationStatus" label="Representation status" required columns={3} options={REPRESENTATION_STATUS}
-                value={v.representationStatus} onChange={set('representationStatus')} error={errors.representationStatus} />
-
-              <Text id="ministryEndorsement" label="Government or institutional affiliation (if any)"
-                hint="E.g., Ministry of Culture, ICCR, Embassy of UAE/Saudi Arabia/Egypt, Film Commission"
-                value={v.ministryEndorsement} onChange={set('ministryEndorsement')} error={errors.ministryEndorsement} />
+              <Text id="gstin" label="GSTIN (if registered)" maxLength={15}
+                hint="Leave blank if you are not registered under GST"
+                className={`${inputCls(errors.gstin)} font-mono uppercase`}
+                value={v.gstin} onChange={(x) => set('gstin')(x.toUpperCase())} error={errors.gstin} />
+              <Choice id="dpiitStatus" label="Startup India / DPIIT recognition" required columns={3} options={DPIIT_STATUS}
+                value={v.dpiitStatus} onChange={set('dpiitStatus')} error={errors.dpiitStatus} />
+              {v.dpiitStatus && v.dpiitStatus !== 'Not applied' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 motion-safe:animate-fade-in">
+                  <Text id="dpiitNumber" label="Startup India / DPIIT recognition number"
+                    hint="Leave blank if you are not yet recognised"
+                    className={`${inputCls(errors.dpiitNumber)} font-mono`}
+                    value={v.dpiitNumber} onChange={set('dpiitNumber')} error={errors.dpiitNumber} />
+                  <Text id="dpiitCertificate" label="DPIIT recognition certificate (Google Drive link)" type="url" placeholder="https://drive.google.com/…"
+                    hint='Upload it to Google Drive, set sharing to "Anyone with the link can view", and paste the link'
+                    value={v.dpiitCertificate} onChange={set('dpiitCertificate')} error={errors.dpiitCertificate} />
+                </div>
+              )}
             </div>
           </>
         );
@@ -604,22 +581,22 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
       case 'pitch':
         return (
           <>
-            <StepTitle title="Showcase materials & media links" intro="These assist the curatorial committee in scheduling performances and pavilion placements. For cloud links, set sharing to 'Anyone with the link can view'." />
+            <StepTitle title="Pitch materials" intro="These help us present your startup to investors at the right event. For Google Drive links, set sharing to “Anyone with the link can view”." />
             <div className="grid grid-cols-1 gap-6">
-              <Text id="pitchDeck" label="Portfolio deck / Lookbook / Project profile (Google Drive link)" type="url" placeholder="https://drive.google.com/…"
+              <Text id="pitchDeck" label="Pitch deck (Google Drive link)" type="url" placeholder="https://drive.google.com/…"
                 value={v.pitchDeck} onChange={set('pitchDeck')} error={errors.pitchDeck} />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <Text id="demoVideo" label="Showreel / Performance video link" type="url" placeholder="https://" hint="YouTube, Vimeo, Google Drive or similar link"
+                <Text id="demoVideo" label="Demo video link" type="url" placeholder="https://" hint="YouTube, Google Drive or a similar link"
                   value={v.demoVideo} onChange={set('demoVideo')} error={errors.demoVideo} />
-                <Text id="productImages" label="High-res photos / Artwork / Prototype images (Google Drive link)" type="url" placeholder="https://drive.google.com/…"
+                <Text id="productImages" label="Product / prototype images (Google Drive link)" type="url" placeholder="https://drive.google.com/…"
                   value={v.productImages} onChange={set('productImages')} error={errors.productImages} />
               </div>
-              <Choice id="ipHeld" label="Original music, script, patent or performance copyright held" required columns={2} options={['Yes', 'No']}
+              <Choice id="ipHeld" label="Patents or other intellectual property held" required columns={2} options={['Yes', 'No']}
                 value={v.ipHeld} onChange={set('ipHeld')} error={errors.ipHeld} />
               {v.ipHeld === 'Yes' && (
                 <div className="animate-fade-in">
-                  <Area id="ipDetails" label="Brief copyright / IP details" rows={3}
-                    hint="For example: original compositions registered with IPRS, theatrical copyright, trademark"
+                  <Area id="ipDetails" label="Brief details" rows={3}
+                    hint="For example: patent granted or filed, registered trademark, copyright, design"
                     value={v.ipDetails} onChange={set('ipDetails')} error={errors.ipDetails} />
                 </div>
               )}
@@ -630,34 +607,23 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
       case 'terms':
         return (
           <>
-            <StepTitle title="Participation guidelines & terms" intro="Please review the official AIMF Guidelines of Bharat Mahotsav Festivals LLP & IACCIA Secretariat." />
+            <StepTitle title="Terms and conditions" intro={`Please read the Registration Terms and Conditions of ${ORGANISER.name} carefully before submitting.`} />
             <a href={TERMS_URL} target="_blank" rel="noopener noreferrer"
-              className="surface-card rounded-xl p-4 flex items-center gap-4 max-w-xl hover:border-line-strong transition-colors border border-line">
-              <FileText {...ICON} className="w-5 h-5 text-gold-text shrink-0" strokeWidth={1.5} />
+              className="surface-card rounded-xl p-4 flex items-center gap-4 max-w-xl hover:border-line-strong transition-colors">
+              <FileText {...ICON} className="w-5 h-5 text-fg-3 shrink-0" strokeWidth={1.5} />
               <span className="flex-1">
-                <span className="block text-[15px] text-fg font-medium">AIMF Registration & Protocol Guidelines</span>
+                <span className="block text-[15px] text-fg">Registration Terms and Conditions</span>
                 <span className="block text-sm text-fg-2">{ORGANISER.name} · opens PDF</span>
               </span>
               <ExternalLink {...ICON} className="w-4 h-4 text-fg-3" />
             </a>
-
             <ul className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl">
-              <li className="surface-card rounded-xl p-4 border border-line">
-                <span className="block text-xs font-mono uppercase tracking-wider text-fg-3">Accreditation</span>
-                <span className="block mt-1 font-semibold text-gold-text">Complimentary (₹0 Fee)</span>
-              </li>
-              <li className="surface-card rounded-xl p-4 border border-line">
-                <span className="block text-xs font-mono uppercase tracking-wider text-fg-3">Valid For</span>
-                <span className="block mt-1 text-fg">18–19 Dec 2026</span>
-              </li>
-              <li className="surface-card rounded-xl p-4 border border-line">
-                <span className="block text-xs font-mono uppercase tracking-wider text-fg-3">Venue Access</span>
-                <span className="block mt-1 text-fg">Pavilion & Grand Auditorium</span>
-              </li>
+              <li className="surface-card rounded-xl p-4"><span className="block text-sm text-fg-3">Registration fee</span><span className="block mt-1 text-gold-text font-semibold">Complimentary (₹0)</span></li>
+              <li className="surface-card rounded-xl p-4"><span className="block text-sm text-fg-3">Valid for</span><span className="block mt-1 text-fg">2 years or 5 events</span></li>
+              <li className="surface-card rounded-xl p-4"><span className="block text-sm text-fg-3">Each event</span><span className="block mt-1 text-fg">Separate terms and admission</span></li>
             </ul>
-
             <div className="mt-8">
-              <Agree id="terms" label="Acceptance of guidelines" checked={v.terms} onChange={set('terms')} error={errors.terms}>
+              <Agree id="terms" label="Acceptance of terms and conditions" checked={v.terms} onChange={set('terms')} error={errors.terms}>
                 {TERMS_TEXT}
               </Agree>
             </div>
@@ -667,15 +633,15 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
       case 'declaration':
         return (
           <>
-            <StepTitle title="Declaration" intro="Both declarations below are mandatory for official accreditation." />
+            <StepTitle title="Declaration" intro="Both declarations below are mandatory." />
             <div className="grid grid-cols-1 gap-6">
-              <Agree id="declAuthority" label="Authority & authenticity" checked={v.declAuthority} onChange={set('declAuthority')} error={errors.declAuthority}>
+              <Agree id="declAuthority" label="Authority and accuracy" checked={v.declAuthority} onChange={set('declAuthority')} error={errors.declAuthority}>
                 {DECLARATION_AUTHORITY}
               </Agree>
-              <Agree id="declData" label="Data and delegation communications" checked={v.declData} onChange={set('declData')} error={errors.declData}>
+              <Agree id="declData" label="Data and communications" checked={v.declData} onChange={set('declData')} error={errors.declData}>
                 {DECLARATION_DATA}
               </Agree>
-              <Choice id="heardFrom" label="How did you hear about the Atal Innovation Multilateral Forum?" columns={3} options={HEARD_FROM}
+              <Choice id="heardFrom" label="How did you hear about us?" columns={3} options={HEARD_FROM}
                 value={v.heardFrom} onChange={set('heardFrom')} />
             </div>
           </>
@@ -683,23 +649,23 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
 
       case 'review': {
         const designation = v.designation === '__other' ? v.designationOther : v.designation;
-        const sectors = v.sectors?.map((s) => (s === '__other' ? v.sectorOther : SECTORS.find((x) => x.value === s)?.label ?? s));
+        const sectors = v.sectors.map((s) => (s === '__other' ? v.sectorOther : SECTORS.find((x) => x.value === s)?.label ?? s));
         const groups = [
           { step: 0, title: 'Contact', rows: [['Email', v.email]] },
-          { step: 1, title: 'Lead Delegate', rows: [['Name', v.fullName], ['Designation', designation], ['Email for communication', v.commEmail], ['Phone', v.phone], ['Address', v.address]] },
-          { step: 2, title: 'Cultural Entity & Showcase', rows: [['Entity name', v.entityName], ['Showcase title', v.brandNames], ['Type', v.entityType], ['Origin country', v.country], ['Creative sectors', sectors?.join(', ')], ['Track', v.track], ['Website', v.website], ['Pitch', v.pitch], ['Description', v.description]] },
-          { step: 3, title: 'Accreditation', rows: [['Registration / ID', v.pan], ['CIN / NGO number', v.regNumber], ['Status', v.representationStatus], ['Affiliation', v.ministryEndorsement]] },
-          { step: 4, title: 'Materials & Media', rows: [['Deck / Profile', v.pitchDeck], ['Showreel video', v.demoVideo], ['Images', v.productImages], ['IP held', v.ipHeld], ['IP details', v.ipHeld === 'Yes' ? v.ipDetails : '']] },
+          { step: 1, title: 'Applicant', rows: [['Name', v.fullName], ['Designation', designation], ['Email for communication', v.commEmail], ['Phone', v.phone], ['Address', v.address]] },
+          { step: 2, title: 'Startup', rows: [['Entity', v.entityName], ['Brands', v.brandNames], ['Type', v.entityType], ['Incorporated', v.incorporationDate], ['Sectors', sectors.join(', ')], ['Stage', v.stage], ['Website', v.website], ['Pitch', v.pitch], ['Description', v.description]] },
+          { step: 3, title: 'Legal', rows: [['PAN', v.pan], ['CIN / LLPIN', v.regNumber], ['GSTIN', v.gstin], ['DPIIT', v.dpiitStatus], ['DPIIT number', v.dpiitStatus !== 'Not applied' ? v.dpiitNumber : ''], ['DPIIT certificate', v.dpiitStatus !== 'Not applied' ? v.dpiitCertificate : '']] },
+          { step: 4, title: 'Pitch materials', rows: [['Pitch deck', v.pitchDeck], ['Demo video', v.demoVideo], ['Product images', v.productImages], ['IP held', v.ipHeld], ['IP details', v.ipHeld === 'Yes' ? v.ipDetails : '']] },
         ];
         return (
           <>
-            <StepTitle title="Review and submit" intro="Check your answers. Use Edit to change any section; your answers are preserved." />
+            <StepTitle title="Review and submit" intro="Check your answers. Use Edit to change a section; your progress is kept." />
             <div className="grid grid-cols-1 gap-4">
               {groups.map((g) => (
-                <section key={g.title} className="surface-card rounded-2xl p-6 border border-line">
+                <section key={g.title} className="surface-card rounded-2xl p-6">
                   <div className="flex items-center justify-between">
                     <h3 className="text-[15px] font-medium text-fg">{g.title}</h3>
-                    <button type="button" onClick={() => goTo(g.step)} className="text-sm text-gold-text hover:text-gold-foil underline underline-offset-4 cursor-pointer">Edit</button>
+                    <button type="button" onClick={() => goTo(g.step)} className="text-sm text-fg-2 hover:text-fg underline underline-offset-4 decoration-line-strong cursor-pointer">Edit</button>
                   </div>
                   <dl className="mt-4 grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-x-6 gap-y-2 text-sm">
                     {g.rows.filter(([, val]) => val).map(([k, val]) => (
@@ -711,9 +677,8 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
                   </dl>
                 </section>
               ))}
-
-              <section className="surface-card rounded-2xl p-6 text-sm text-fg-2 border border-line">
-                Participation guidelines accepted and mandatory declarations confirmed.
+              <section className="surface-card rounded-2xl p-6 text-sm text-fg-2">
+                Registration fee: <span className="text-gold-text font-medium">Complimentary (₹0)</span> · Terms accepted and both declarations confirmed
               </section>
 
               <section className="surface-card rounded-2xl p-6 border-2 border-gold-foil/30 bg-gold-foil/5">
@@ -722,20 +687,19 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
                     <FileText className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-medium text-fg">Official Accreditation ID Allocation</h4>
+                    <h4 className="text-sm font-medium text-fg">Official Registration ID Allocation</h4>
                     <p className="mt-1 text-xs text-fg-2 leading-relaxed">
-                      Upon submission, you will be assigned an alphanumeric Accreditation ID formatted as{' '}
+                      Upon submission, your venture will be instantly assigned a permanent alphanumeric Accreditation ID formatted as{' '}
                       <span className="font-mono text-gold-text font-semibold">[BC.AIMF-numbers]</span> (starting sequentially from{' '}
-                      <span className="font-mono text-fg font-semibold">BC.AIMF-00001</span>). This accreditation is complimentary and guarantees consideration for auditorium stage programming and pavilion showcase spaces.
+                      <span className="font-mono text-fg font-semibold">BC.AIMF-00001</span>). This registration is complimentary (₹0) and remains valid for 2 years across 5 flagship events of {ORGANISER.name}.
                     </p>
                   </div>
                 </div>
               </section>
             </div>
-
             {status === 'failed' && (
               <p className="mt-6 text-sm text-negative" role="alert">
-                The accreditation application could not be sent. Please check your internet connection and try again.
+                The registration could not be sent. Check your internet connection and try again.
               </p>
             )}
           </>
@@ -746,309 +710,324 @@ export default function AimfRegistrationPage({ onNavigate, onOpenRegister }) {
     }
   };
 
+  /* ── page ── */
+
   return (
-    <div className="page-enter flex flex-col min-h-screen">
-      {/* Registration Header Banner */}
+    <div className="page-enter">
       <section className="pt-32 pb-12 bg-royal border-b border-line">
         <div className="max-w-7xl mx-auto px-4 sm:px-8">
           <p className="ref-line text-gold-text flex flex-wrap items-center gap-x-2">
             <span>18 to 19 Dec 2026</span>
             <span className="text-line-strong">/</span>
-            <span>Cultural Pavilion (Hall 4 &amp; Grand Auditorium)</span>
+            <span>AIMF Pavilion</span>
             <span className="text-line-strong">/</span>
             <span>Yashobhoomi, New Delhi</span>
           </p>
           <h1 className="mt-4 font-serif text-4xl sm:text-5xl font-medium text-fg tracking-[-0.02em] max-w-3xl">
-            Register for <span className="text-gold-text">AIMF Cultural &amp; Creative Accreditation</span>
+            Register your startup for the <span className="text-gold-text">Atal Innovation Multilateral Forum (AIMF)</span>
           </h1>
           <p className="mt-4 text-[17px] text-fg-2 leading-relaxed max-w-2xl">
-            Complimentary accreditation for artists, cultural ensembles, cinema studios, and creative economy leaders from India and 22 Arab nations.
+            Complimentary registration makes your startup eligible for invitations to upcoming events of {ORGANISER.name}, including the
+            Atal Innovation Multilateral Forum at the Bharat-Arab Business Conclave, where you may present your venture to investors and key stakeholders.
           </p>
           <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4 text-sm">
-            <div><dt className="text-fg-3">Accreditation</dt><dd className="mt-1 text-gold-text font-medium">Complimentary (₹0)</dd></div>
-            <div><dt className="text-fg-3">Corridors</dt><dd className="mt-1 text-fg">India + 22 Arab Nations</dd></div>
-            <div><dt className="text-fg-3">Reference Prefix</dt><dd className="mt-1 text-fg font-mono text-gold-text">BC.AIMF</dd></div>
+            <div><dt className="text-fg-3">Registration fee</dt><dd className="mt-1 text-gold-text font-medium">Complimentary (₹0)</dd></div>
+            <div><dt className="text-fg-3">Valid for</dt><dd className="mt-1 text-fg">2 years or 5 events</dd></div>
+            <div><dt className="text-fg-3">Reference prefix</dt><dd className="mt-1 text-fg font-mono text-gold-text">BC.AIMF</dd></div>
             <div><dt className="text-fg-3">Takes about</dt><dd className="mt-1 text-fg">8 minutes</dd></div>
           </dl>
         </div>
       </section>
 
-      {/* Main Body Section in Ivory Theme (matching all Conclave pages) */}
-      <section className="theme-ivory flex-1 py-12 sm:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="space-y-8 animate-fade-in">
-              {/* Sign in gate protects the portal */}
-              <SignInGate
-                title="Sign in to apply for AIMF accreditation"
-                reason="AIMF registration needs an account (Google, Apple, or email), so your creative showcase, credentials, and unique Accreditation ID [BC.AIMF-numbers] stay tied to you."
-                portalType="aimf"
-                onNavigate={onNavigate}
-              >
-                {/* If already accredited or just submitted, show AIMF Dashboard */}
-                {!formOpen && (myAccreditations.length > 0 || status === 'sent') ? (
-                  <div className="space-y-6">
-                    {status === 'sent' && (
-                      <div className="surface-card rounded-2xl p-6 sm:p-8 border border-emerald-500/30 bg-emerald-500/[0.05] shadow-md animate-fade-in">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-                          <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-500 flex items-center justify-center shrink-0">
-                              <CheckCircle2 className="w-6 h-6" />
-                            </div>
-                            <div>
-                              <h3 className="font-serif text-2xl text-fg font-medium">AIMF Accreditation Received!</h3>
-                              <p className="text-xs sm:text-sm text-fg-3 mt-0.5">
-                                Your official Accreditation Reference is <span className="font-mono text-gold-text font-bold text-sm sm:text-base">{assignedId}</span>. Welcome to your AIMF Cultural Portal.
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <button type="button" onClick={() => window.print()} className="btn-secondary h-10 px-4 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
-                              <Printer className="w-4 h-4" /> Print Confirmation
-                            </button>
-                            <button type="button" onClick={() => setFormOpen(true)} className="btn-secondary h-10 px-4 text-xs font-semibold cursor-pointer">
-                              Submit Another Showcase
-                            </button>
-                          </div>
+      <section className="theme-ivory py-12 sm:py-16">
+        <SignInGate
+          title="Sign in to register for AIMF"
+          reason="AIMF registration needs an account (Google, Apple, or email), so your application and unique Registration ID [BC.AIMF-numbers] stay tied to you."
+          portalType="aimf"
+          onNavigate={onNavigate}
+        >
+          {!formOpen && (myAccreditations.length > 0 || status === 'sent') ? (
+            <div className="space-y-6">
+              {status === 'sent' && (
+                <div className="max-w-7xl mx-auto px-4 sm:px-8">
+                  <div className="surface-card rounded-2xl p-6 sm:p-8 border border-emerald-500/30 bg-emerald-500/[0.05] shadow-md animate-fade-in">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-500 flex items-center justify-center shrink-0">
+                          <CheckCircle2 className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <h3 className="font-serif text-2xl text-fg font-medium">AIMF Registration Received!</h3>
+                          <p className="text-xs sm:text-sm text-fg-3 mt-0.5">
+                            Your official Registration ID is <span className="font-mono text-gold-text font-bold text-sm sm:text-base">{assignedId}</span>. Welcome to your AIMF Portal.
+                          </p>
                         </div>
                       </div>
-                    )}
-
-                    <AimfPage onNavigate={onNavigate} />
-                  </div>
-                ) : (
-                  <div>
-                    {myAccreditations.length > 0 && (
-                      <div className="mb-6">
-                        <button
-                          type="button"
-                          onClick={() => setFormOpen(false)}
-                          className="inline-flex items-center gap-2 text-sm font-medium text-gold-text hover:text-gold-foil transition-colors cursor-pointer"
-                        >
-                          <ArrowLeft className="w-4 h-4" />
-                          <span>Return to AIMF Cultural Dashboard</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button type="button" onClick={() => window.print()} className="btn-secondary h-10 px-4 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+                          <Printer className="w-4 h-4" /> Print Confirmation
                         </button>
-                      </div>
-                    )}
-
-                    <div ref={formRef} id="aimf-form" className="scroll-mt-28 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-8 lg:gap-12">
-                      {/* Sidebar Steps */}
-                      <aside className="lg:sticky lg:top-28 self-start">
-                        {/* Mobile progress indicator */}
-                        <div className="lg:hidden mb-4">
-                          <div className="flex items-center justify-between text-xs sm:text-sm text-fg-2 mb-2">
-                            <span>Step {step + 1} of {STEPS.length} · <strong className="text-fg">{STEPS[step].label}</strong></span>
-                            <span className="font-mono text-gold-text">{Math.round(((step + 1) / STEPS.length) * 100)}%</span>
-                          </div>
-                          <div className="h-1.5 rounded-full bg-surface-3 overflow-hidden">
-                            <div className="h-full bg-gradient-to-r from-gold-foil to-coral transition-all duration-300" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
-                          </div>
-
-                          <div className="flex items-center gap-1.5 overflow-x-auto py-2.5 mt-2 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-none">
-                            {STEPS.map((s, i) => {
-                              const active = i === step;
-                              const done = i < reachable;
-                              const can = i <= reachable;
-                              return (
-                                <button
-                                  key={s.id}
-                                  type="button"
-                                  disabled={!can}
-                                  onClick={() => goTo(i)}
-                                  className={`shrink-0 min-h-[36px] px-3 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer select-none ${
-                                    active
-                                      ? 'bg-surface-3 text-gold-text border border-gold-foil shadow-sm'
-                                      : done
-                                      ? 'bg-surface-2 text-fg border border-line-strong hover:bg-surface-3'
-                                      : 'bg-surface-1 text-fg-3 border border-line/40 opacity-60 cursor-not-allowed'
-                                  }`}
-                                >
-                                  <span className={`w-4 h-4 rounded-full flex items-center justify-center font-mono text-[10px] ${
-                                    done && !active ? 'bg-gold-foil/20 text-gold-text font-bold' : 'border border-current'
-                                  }`}>
-                                    {done && !active ? '✓' : i + 1}
-                                  </span>
-                                  <span>{s.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {/* Desktop Sidebar List */}
-                        <ol className="hidden lg:flex flex-col gap-1">
-                          {STEPS.map((s, i) => {
-                            const active = i === step && status !== 'sent';
-                            const done = i < reachable || status === 'sent';
-                            const can = i <= reachable && status !== 'sent';
-                            return (
-                              <li key={s.id}>
-                                <button
-                                  type="button"
-                                  disabled={!can}
-                                  onClick={() => goTo(i)}
-                                  aria-current={active ? 'step' : undefined}
-                                  className={`w-full h-9 px-3 rounded-lg flex items-center gap-3 text-sm text-left transition-colors ${
-                                    active
-                                      ? 'bg-surface-2 text-fg border border-line-strong font-medium shadow-sm'
-                                      : can
-                                      ? 'text-fg-2 hover:text-fg hover:bg-surface-2 cursor-pointer'
-                                      : 'text-fg-3 cursor-not-allowed opacity-60'
-                                  }`}
-                                >
-                                  <span className={`w-5 h-5 rounded-md flex items-center justify-center font-mono text-[11px] ${
-                                    done && !active ? 'bg-fg text-surface-1' : 'border border-line-strong'
-                                  }`}>
-                                    {done && !active ? <Check className="w-3 h-3" strokeWidth={2} /> : i + 1}
-                                  </span>
-                                  <span>{s.label}</span>
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ol>
-
-                        {/* Questions / Assistance Box */}
-                        <div className="hidden lg:block mt-8 pt-6 border-t border-line text-sm text-fg-2 space-y-2">
-                          <p className="text-fg font-medium">Questions</p>
-                          <a href={`mailto:${ORGANISER.email}`} className="flex items-center gap-2 hover:text-fg transition-colors">
-                            <Mail className="w-4 h-4 text-fg-3" strokeWidth={1.5} />
-                            <span>{ORGANISER.email}</span>
-                          </a>
-                          <a href={ORGANISER.phoneHref} className="flex items-center gap-2 hover:text-fg font-mono transition-colors">
-                            <Phone className="w-4 h-4 text-fg-3" strokeWidth={1.5} />
-                            <span>{ORGANISER.phone}</span>
-                          </a>
-                          <a href={ORGANISER.websiteHref} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-fg transition-colors">
-                            <Globe className="w-4 h-4 text-fg-3" strokeWidth={1.5} />
-                            <span>{ORGANISER.website}</span>
-                          </a>
-                        </div>
-                      </aside>
-
-                      {/* Main Form Card or Success Screen */}
-                      <div className="surface-card rounded-2xl p-6 sm:p-10 border border-line shadow-sm min-w-0">
-                        {status === 'sent' ? (
-                          /* Success Screen */
-                          <div className="max-w-2xl mx-auto py-8 text-center space-y-6">
-                            <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mx-auto text-emerald-400">
-                              <Check className="w-8 h-8" strokeWidth={2} />
-                            </div>
-
-                            <div>
-                              <span className="text-xs font-mono uppercase tracking-wider text-emerald-400">Application Confirmed</span>
-                              <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-medium text-fg">
-                                AIMF Accreditation Submitted
-                              </h2>
-                              <p className="mt-3 text-sm sm:text-base text-fg-2 leading-relaxed">
-                                Your accreditation application for the Atal Innovation Multilateral Forum has been recorded by the Secretariat. Admission is complimentary. A copy has been dispatched to <strong className="text-fg">{values.commEmail || values.email}</strong>.
-                              </p>
-                            </div>
-
-                            <div className="p-5 rounded-2xl bg-surface-3 border border-gold-foil/30 inline-flex flex-col items-center gap-1.5 min-w-[280px]">
-                              <span className="text-xs font-mono uppercase tracking-wider text-fg-3">Your Accreditation ID</span>
-                              <span className="font-mono text-2xl font-bold text-gold-text">{assignedId}</span>
-                              <button
-                                type="button"
-                                onClick={() => copyId(assignedId)}
-                                className="btn-secondary !rounded-lg h-8 px-3 text-xs flex items-center gap-1 mt-2 cursor-pointer"
-                              >
-                                {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                                <span>{copiedId ? 'Copied ID' : 'Copy ID'}</span>
-                              </button>
-                            </div>
-
-                            <div className="pt-6 border-t border-line/60 flex flex-wrap items-center justify-center gap-3">
-                              <button
-                                type="button"
-                                onClick={() => window.print()}
-                                className="btn-secondary !rounded-xl h-11 px-5 text-sm flex items-center gap-2 cursor-pointer"
-                              >
-                                <Printer className="w-4 h-4" />
-                                <span>Print Confirmation</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setStatus('idle');
-                                  setValues(EMPTY);
-                                  setStep(0);
-                                }}
-                                className="btn-primary !rounded-xl h-11 px-5 text-sm font-semibold flex items-center gap-2 cursor-pointer"
-                              >
-                                <span>Submit Another Application</span>
-                                <ArrowRight className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div>
-                            {renderStepBody()}
-
-                            {/* Navigation Buttons */}
-                            <div className="mt-12 pt-6 border-t border-line flex flex-wrap items-center justify-between gap-4">
-                              <div className="flex items-center gap-3">
-                                {step > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => goTo(step - 1)}
-                                    className="btn-secondary !rounded-xl h-11 px-4 text-sm font-medium flex items-center gap-1.5 cursor-pointer"
-                                  >
-                                    <ArrowLeft className="w-4 h-4" />
-                                    <span>Previous</span>
-                                  </button>
-                                )}
-
-                                <button
-                                  type="button"
-                                  onClick={clearForm}
-                                  className="text-xs text-fg-3 hover:text-coral transition-colors cursor-pointer py-2 px-1"
-                                >
-                                  Clear form
-                                </button>
-                              </div>
-
-                              <div>
-                                {step < STEPS.length - 1 ? (
-                                  <button
-                                    type="button"
-                                    onClick={next}
-                                    className="btn-primary !rounded-xl h-11 px-6 text-sm font-semibold flex items-center gap-2 cursor-pointer shadow-sm active:scale-[0.98]"
-                                  >
-                                    <span>Continue</span>
-                                    <ArrowRight className="w-4 h-4" />
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled={status === 'sending'}
-                                    onClick={submit}
-                                    className="btn-primary !rounded-xl h-11 px-7 text-sm font-semibold flex items-center gap-2 cursor-pointer shadow-md disabled:opacity-50 active:scale-[0.98]"
-                                  >
-                                    {status === 'sending' ? (
-                                      <>
-                                        <Clock className="w-4 h-4 animate-spin" />
-                                        <span>Transmitting application…</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <span>Submit AIMF Application</span>
-                                        <ArrowRight className="w-4 h-4" />
-                                      </>
-                                    )}
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        )}
+                        <button type="button" onClick={() => setFormOpen(true)} className="btn-secondary h-10 px-4 text-xs font-semibold cursor-pointer">
+                          Register Another Startup
+                        </button>
                       </div>
                     </div>
                   </div>
-                )}
-              </SignInGate>
+                </div>
+              )}
+
+              <AimfPage onNavigate={onNavigate} />
             </div>
-        </div>
+          ) : (
+            <div>
+              {myAccreditations.length > 0 && (
+                <div className="max-w-7xl mx-auto px-4 sm:px-8 mb-6">
+                  <button
+                    type="button"
+                    onClick={() => setFormOpen(false)}
+                    className="inline-flex items-center gap-2 text-sm font-medium text-gold-text hover:text-gold-foil transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Return to AIMF Dashboard</span>
+                  </button>
+                </div>
+              )}
+
+              <div id="aimf-form" className="scroll-mt-28 max-w-7xl mx-auto px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-8 lg:gap-12">
+                {/* steps */}
+                <aside className="lg:sticky lg:top-24 self-start">
+                  <div className="lg:hidden mb-4">
+                    <div className="flex items-center justify-between text-xs sm:text-sm text-fg-2 mb-2">
+                      <span>Step {step + 1} of {STEPS.length} · <strong className="text-fg">{STEPS[step].label}</strong></span>
+                      <span className="font-mono text-gold-text">{Math.round(((step + 1) / STEPS.length) * 100)}%</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-surface-3 overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-gold-foil to-coral transition-all duration-300" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 overflow-x-auto py-2.5 mt-2 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-none [-webkit-overflow-scrolling:touch]">
+                      {STEPS.map((s, i) => {
+                        const active = i === step && status !== 'sent';
+                        const done = i < reachable || status === 'sent';
+                        const can = i <= reachable && status !== 'sent';
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            disabled={!can}
+                            onClick={() => goTo(i)}
+                            className={`shrink-0 min-h-[36px] px-3 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer select-none ${
+                              active
+                                ? 'bg-surface-3 text-gold-text border border-gold-foil shadow-sm'
+                                : done
+                                ? 'bg-surface-2 text-fg border border-line-strong hover:bg-surface-3'
+                                : 'bg-surface-1 text-fg-3 border border-line/40 opacity-60 cursor-not-allowed'
+                            }`}
+                          >
+                            <span className={`w-4 h-4 rounded-full flex items-center justify-center font-mono text-[10px] ${
+                              done && !active ? 'bg-gold-foil/20 text-gold-text font-bold' : 'border border-current'
+                            }`}>
+                              {done && !active ? '✓' : i + 1}
+                            </span>
+                            <span>{s.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <ol className="hidden lg:flex flex-col gap-1">
+                    {STEPS.map((s, i) => {
+                      const active = i === step && status !== 'sent';
+                      const done = i < reachable || status === 'sent';
+                      const can = i <= reachable && status !== 'sent';
+                      return (
+                        <li key={s.id}>
+                          <button
+                            type="button"
+                            disabled={!can}
+                            onClick={() => goTo(i)}
+                            aria-current={active ? 'step' : undefined}
+                            className={`w-full h-9 px-3 rounded-lg flex items-center gap-3 text-sm text-left transition-colors ${
+                              active ? 'bg-surface-2 text-fg border border-line-strong' : can ? 'text-fg-2 hover:text-fg hover:bg-surface-2 cursor-pointer' : 'text-fg-3 cursor-not-allowed'
+                            }`}
+                          >
+                            <span className={`w-5 h-5 rounded-md flex items-center justify-center font-mono text-[11px] ${done && !active ? 'bg-fg text-surface-1' : 'border border-line-strong'}`}>
+                              {done && !active ? <Check className="w-3 h-3" strokeWidth={2} /> : i + 1}
+                            </span>
+                            {s.label}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  <div className="hidden lg:block mt-8 pt-6 border-t border-line text-sm text-fg-2 space-y-2">
+                    <p className="text-fg font-medium">Questions</p>
+                    <a href={`mailto:${ORGANISER.email}`} className="flex items-center gap-2 hover:text-fg"><Mail {...ICON} />{ORGANISER.email}</a>
+                    <a href={ORGANISER.phoneHref} className="flex items-center gap-2 hover:text-fg font-mono"><Phone {...ICON} />{ORGANISER.phone}</a>
+                    <a href={ORGANISER.websiteHref} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-fg"><Globe {...ICON} />{ORGANISER.website}</a>
+                  </div>
+                </aside>
+
+                {/* form */}
+                <div ref={panelRef} className="scroll-mt-24 min-w-0">
+                  {status === 'sent' ? (
+                    <div className="surface-card rounded-2xl p-8 sm:p-12 motion-safe:animate-fade-in border border-line-strong shadow-2xl">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-line">
+                        <div className="flex items-center gap-3">
+                          <span className="w-12 h-12 rounded-xl bg-fg text-surface-1 flex items-center justify-center">
+                            <Check className="w-6 h-6" strokeWidth={2.5} />
+                          </span>
+                          <div>
+                            <span className="ref-line text-gold-text">Official Registration Confirmed</span>
+                            <h2 className="font-serif text-2xl sm:text-3xl font-medium text-fg">
+                              Startup Accredited (AIMF)
+                            </h2>
+                          </div>
+                        </div>
+                        <div className="sm:text-right">
+                          <span className="text-xs text-fg-3 block">Organiser</span>
+                          <span className="text-sm font-medium text-fg">{ORGANISER.name}</span>
+                        </div>
+                      </div>
+
+                      <div className="my-8 p-6 sm:p-8 rounded-2xl bg-surface-0 border-2 border-gold-foil/50 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full bg-positive animate-pulse" />
+                            <span className="text-xs text-gold-text font-medium">
+                              AIMF accreditation ID
+                            </span>
+                          </div>
+                          <div className="mt-2 font-mono text-3xl sm:text-4xl font-semibold text-fg tracking-tight flex items-center gap-3">
+                            <span>{assignedId || 'BC.AIMF-00001'}</span>
+                          </div>
+                          <p className="mt-2 text-xs sm:text-sm text-fg-3">
+                            Your unique alphanumeric identifier [BC.AIMF-numbers] for the Atal Innovation Multilateral Forum.
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => copyId(assignedId || 'BC.AIMF-00001')}
+                            className="btn-primary h-11 px-5 text-sm font-medium flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                          >
+                            {copiedId ? (
+                              <>
+                                <Check className="w-4 h-4" />
+                                <span>Copied!</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-4 h-4" />
+                                <span>Copy ID</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm surface-raised rounded-xl p-5 border border-line">
+                        <div>
+                          <span className="text-fg-3 block text-xs">Registered Entity</span>
+                          <span className="font-medium text-fg block mt-0.5">{v.entityName || 'Startup Entity'}</span>
+                          {v.brandNames && <span className="text-xs text-fg-2">({v.brandNames})</span>}
+                        </div>
+                        <div>
+                          <span className="text-fg-3 block text-xs">Founder / Applicant</span>
+                          <span className="font-medium text-fg block mt-0.5">{v.fullName}</span>
+                          <span className="text-xs text-fg-2">{v.designation === '__other' ? v.designationOther : v.designation}</span>
+                        </div>
+                        <div>
+                          <span className="text-fg-3 block text-xs">Registration Fee</span>
+                          <span className="font-mono text-fg block mt-0.5">Complimentary</span>
+                          <span className="text-xs text-gold-text">₹0 · No Fee Required</span>
+                        </div>
+                        <div>
+                          <span className="text-fg-3 block text-xs">Key Sectors</span>
+                          <span className="text-fg block mt-0.5 text-xs line-clamp-1">
+                            {v.sectors.length ? v.sectors.filter((s) => s !== '__other').join(', ') : 'Innovation'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-fg-3 block text-xs">Accreditation Validity</span>
+                          <span className="text-fg block mt-0.5 font-medium">2 Years / 5 Events</span>
+                        </div>
+                        <div>
+                          <span className="text-fg-3 block text-xs">Pavilion &amp; Venue</span>
+                          <span className="text-fg block mt-0.5">AIMF Pavilion · Yashobhoomi, New Delhi</span>
+                        </div>
+                      </div>
+
+                      <p className="mt-6 text-[14px] text-fg-2 leading-relaxed">
+                        Thank you, <span className="text-fg font-medium">{v.fullName}</span>. An official confirmation with your assigned registration ID{' '}
+                        <span className="font-mono font-semibold text-gold-text">{assignedId || 'BC.AIMF-00001'}</span> has been recorded and transmitted to{' '}
+                        <span className="text-fg font-medium">{v.commEmail || v.email}</span>. Please quote this ID for stall allocations, bilateral deal room entry, and fast-track badge issuance at Yashobhoomi.
+                      </p>
+
+                      <div className="mt-8 pt-6 border-t border-line flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => onNavigate?.('home')}
+                          className="btn-primary h-11 px-5 text-sm"
+                        >
+                          Back to the conclave
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setValues(EMPTY);
+                            setStep(0);
+                            setStatus('idle');
+                            setAssignedId('');
+                          }}
+                          className="btn-secondary h-11 px-5 text-sm"
+                        >
+                          Register another startup
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="h-11 px-4 text-sm text-fg-2 hover:text-fg border border-line-strong rounded-xl transition-colors cursor-pointer sm:ml-auto"
+                        >
+                          Print confirmation
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {hasDraft && step === 0 && (
+                        <p className="mb-6 text-sm text-fg-2 surface-card rounded-xl px-4 py-3">Your saved progress has been restored</p>
+                      )}
+                      <div key={step} className="animate-fade-in">{body()}</div>
+
+                      <div className="mt-10 pt-6 border-t border-line flex flex-wrap items-center gap-3">
+                        {step > 0 && (
+                          <button type="button" onClick={() => goTo(step - 1)} className="btn-secondary h-11 px-5 text-sm">
+                            <ArrowLeft {...ICON} /> Back
+                          </button>
+                        )}
+                        {step < STEPS.length - 1 ? (
+                          <button type="button" onClick={next} className="btn-primary h-11 px-6 text-sm">
+                            Next <ArrowRight {...ICON} />
+                          </button>
+                        ) : (
+                          <button type="button" onClick={submit} disabled={status === 'sending'} className="btn-primary h-11 px-6 text-sm">
+                            {status === 'sending' ? 'Sending…' : 'Submit registration'}
+                          </button>
+                        )}
+                        <span className="flex-1" />
+                        <span className="hidden sm:inline text-sm text-fg-3">Progress saves automatically</span>
+                        <button type="button" onClick={clearForm} className="h-11 px-3 text-sm text-fg-2 hover:text-fg cursor-pointer">Clear form</button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </SignInGate>
       </section>
     </div>
   );

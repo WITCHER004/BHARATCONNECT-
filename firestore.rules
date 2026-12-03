@@ -100,7 +100,7 @@ service cloud.firestore {
       return p is map
         && p.keys().hasOnly(['brand', 'sectors', 'stage', 'website', 'pitch'])
         && optStr(p, 'brand', 200)
-        && (!('sectors' in p) || (p.sectors is list && p.sectors.size() <= 12))
+        && (!('sectors' in p) || (p.sectors is list && p.sectors.size() <= 16))
         && optStr(p, 'stage', 60)
         && optStr(p, 'website', 300)
         && optStr(p, 'pitch', 1000);

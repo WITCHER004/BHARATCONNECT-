@@ -43,8 +43,8 @@ const PAGE_SEO = {
     desc: 'Complimentary cultural accreditation for artists, cultural ensembles, and creative economy leaders across 23 nations.',
   },
   'aimf-register': {
-    title: 'AIMF Cultural Accreditation Application | Bharat Connect 2026',
-    desc: 'Apply for official AIMF cultural accreditation for Bharat Connect 2026 at Yashobhoomi, New Delhi.',
+    title: 'AIMF Startup Registration | Bharat Connect 2026',
+    desc: 'Complimentary startup registration for the Atal Innovation Multilateral Forum (AIMF) at Bharat Connect 2026, Yashobhoomi, New Delhi.',
   },
   startup: {
     title: 'Startup Showcase Application | Bharat Connect 2026',
