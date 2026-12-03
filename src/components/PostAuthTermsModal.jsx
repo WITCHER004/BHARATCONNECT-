@@ -119,7 +119,7 @@ export default function PostAuthTermsModal() {
     >
       <TermsDocument />
       <p className="px-2 pt-3 pb-4 text-xs text-fg-3">
-        Your decision is recorded with the date, time and your email address, as clause 18.3 describes.
+        Your decision is recorded with the date, time and your email address, as clause 16.3 describes.
       </p>
     </TermsDialog>
   );
