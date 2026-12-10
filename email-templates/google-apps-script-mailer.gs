@@ -18,6 +18,7 @@ var ADMIN_EMAILS = [
   'intouch.vijay@gmail.com',
   'amitabh2227@gmail.com',
   'ayushra6111@gmail.com',
+  'info@bharatconnect.live',
 ];
 var SENDER_NAME = 'Team Bharat Connect';
 var REPLY_TO = 'info@bharatconnect.live';

@@ -3,7 +3,7 @@ import {
   LayoutDashboard, ClipboardCheck, Users, LogIn, Search, ExternalLink, Lock, Check, X,
   Download, ArrowUpRight, Undo2, Database, LogOut, Activity, Menu, BellRing,
   HelpCircle, MessageSquare, Flag, Copy, AlertCircle, Mail, Phone, Building2, UserCheck, CheckCircle2,
-  ShieldCheck, FileText, Trash2, Sparkles, Clock, Eye, EyeOff, Send, Code,
+  ShieldCheck, FileText, Trash2, Sparkles, Clock, Eye, EyeOff, Send, Code, Rocket,
 } from 'lucide-react';
 import { currentEvent } from '../data/events';
 import { aimfDelegateEmail, AIMF_EMAIL_TEMPLATE_HTML } from '../data/emails';
@@ -32,6 +32,7 @@ const SITE_URL = `${import.meta.env.BASE_URL}`;
 const VIEWS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'approvals', label: 'Approvals', icon: ClipboardCheck },
+  { id: 'startup', label: 'Startup Registrations', icon: Rocket },
   { id: 'aimf', label: 'AIMF Registrations', icon: Sparkles },
   { id: 'users', label: 'Registered Users', icon: Users },
   { id: 'queries', label: 'Query Desk', icon: HelpCircle },
@@ -354,6 +355,8 @@ function AdminAppInner() {
 
   const approvable = (registrations || []).filter((r) => r && TYPES[r.type]?.approvable);
   const pending = approvable.filter((r) => r && r.status === 'pending');
+  const startupList = (registrations || []).filter((r) => r && r.type === 'startup');
+  const startupPendingCount = startupList.filter((r) => r && r.status === 'pending').length;
   const aimfList = (registrations || []).filter((r) => r && r.type === 'aimf');
   const aimfPendingCount = aimfList.filter((r) => r && r.status === 'pending').length;
   const flaggedUsersCount = (users || []).filter((u) => u && u.flagged).length;
@@ -381,6 +384,16 @@ function AdminAppInner() {
             {v.id === 'approvals' && pending.length > 0 && (
               <span className="ml-auto min-w-6 h-6 px-1.5 rounded-full bg-[#FAB219]/15 text-[#FAB219] text-xs font-semibold flex items-center justify-center tabular-nums">
                 {pending.length}
+              </span>
+            )}
+            {v.id === 'startup' && (
+              <span
+                className={`ml-auto min-w-6 h-6 px-1.5 rounded-full text-xs font-semibold flex items-center justify-center tabular-nums ${
+                  startupPendingCount > 0 ? 'bg-[#FAB219]/15 text-[#FAB219]' : 'bg-surface-3 border border-line text-gold-text'
+                }`}
+                title={startupPendingCount > 0 ? `${startupPendingCount} pending review` : `${startupList.length} startup registrations`}
+              >
+                {startupPendingCount > 0 ? startupPendingCount : startupList.length}
               </span>
             )}
             {v.id === 'aimf' && (
@@ -520,9 +533,18 @@ function AdminAppInner() {
                 onToggleFlag={handleToggleFlag}
               />
             )}
+            {view === 'startup' && (
+              <PortalRegistrationsDesk
+                registrations={startupList}
+                config={PORTAL_DESK_CONFIG.startup}
+                onOpen={setSelected}
+                onToggleFlag={handleToggleFlag}
+              />
+            )}
             {view === 'aimf' && (
-              <AimfRegistrations
+              <PortalRegistrationsDesk
                 registrations={aimfList}
+                config={PORTAL_DESK_CONFIG.aimf}
                 onOpen={setSelected}
                 onToggleFlag={handleToggleFlag}
               />
@@ -2225,21 +2247,59 @@ function AimfEmailModal({ recipients, onClose }) {
   );
 }
 
-function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
+const PORTAL_DESK_CONFIG = {
+  aimf: {
+    type: 'aimf',
+    heading: 'AIMF Registrations & Accreditations',
+    subtitle: 'Atal Innovation Mission Forum complimentary startup registrations and accreditations.',
+    totalLabel: 'Total AIMF Applications',
+    idCol: 'Accreditation ID',
+    orgCol: 'Creative Enterprise / Troupe',
+    detailCol: 'Category / Showcase',
+    defaultDetail: 'AIMF Accreditation',
+    csvPrefix: 'bharat-connect-aimf-registrations',
+    noun: 'AIMF',
+    emptyText: 'No AIMF registrations match these filters.',
+    approveTitle: (name) => `Approve AIMF accreditation for ${name}`,
+    declineTitle: (name) => `Decline AIMF accreditation for ${name}`,
+    emailLabel: (count) => `Email Applicants (${count})`,
+    emailTitle: (count) => (count ? `Email announcement in Gmail to ${count} active AIMF applicant${count === 1 ? '' : 's'}` : 'Open AIMF Gmail composer'),
+    useAimfModal: true,
+  },
+  startup: {
+    type: 'startup',
+    heading: 'Startup Registrations',
+    subtitle: 'Startup Showcase founders, exhibition pods, and investor deal-room applications.',
+    totalLabel: 'Total Startup Applications',
+    idCol: 'Registration ID',
+    orgCol: 'Startup / Entity',
+    detailCol: 'Brand / Sector',
+    defaultDetail: 'Startup Showcase',
+    csvPrefix: 'bharat-connect-startup-registrations',
+    noun: 'Startup',
+    emptyText: 'No startup registrations match these filters.',
+    approveTitle: (name) => `Approve startup registration for ${name}`,
+    declineTitle: (name) => `Decline startup registration for ${name}`,
+    emailLabel: (count) => `Email Startups (${count})`,
+    emailTitle: (count) => (count ? `Open Gmail compose for ${count} active startup${count === 1 ? '' : 's'}` : 'No active startup emails'),
+    useAimfModal: false,
+  },
+};
+
+function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag }) {
   const [status, setStatus] = useState('all');
   const [q, setQ] = useState('');
   const [flagOnly, setFlagOnly] = useState(false);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
 
-  // Exclusively filter for AIMF registrations
-  const aimfRecords = registrations.filter((r) => r.type === 'aimf');
+  const records = registrations.filter((r) => r.type === config.type);
 
-  const pendingCount = aimfRecords.filter((r) => r.status === 'pending').length;
-  const approvedCount = aimfRecords.filter((r) => r.status === 'approved').length;
-  const declinedCount = aimfRecords.filter((r) => r.status === 'declined').length;
-  const flaggedCount = aimfRecords.filter((r) => r.flagged).length;
+  const pendingCount = records.filter((r) => r.status === 'pending').length;
+  const approvedCount = records.filter((r) => r.status === 'approved').length;
+  const declinedCount = records.filter((r) => r.status === 'declined').length;
+  const flaggedCount = records.filter((r) => r.flagged).length;
 
-  const rows = aimfRecords
+  const rows = records
     .filter((r) => (status === 'all' || r.status === status))
     .filter((r) => (!flagOnly || r.flagged))
     .filter((r) => matches(r, q));
@@ -2248,17 +2308,31 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
     const blob = new Blob([toAimfCsv(rows)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `bharat-connect-aimf-registrations-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `${config.csvPrefix}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
 
-  const aimfEmails = [...new Set(aimfRecords
+  const activeEmails = [...new Set(records
     .filter((r) => r.source !== 'sample' && r.status !== 'declined' && r.email)
     .map((r) => r.email.toLowerCase()))];
 
-  const emailApplicants = () => {
-    setEmailModalOpen(true);
+  const handleEmailClick = () => {
+    if (config.useAimfModal) {
+      setEmailModalOpen(true);
+      return;
+    }
+    const event = currentEvent();
+    const when = event
+      ? new Date(event.start).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
+      : '18 December 2026';
+    const subject = event ? `Update: ${event.name} (${when})` : 'Startup Registration Update — Bharat Connect 2026';
+    const body = `Dear Founder,\n\nThis is an official communication regarding your Bharat Connect 2026 Startup Showcase registration.\n\nSign in to your startup portal on https://www.bharatconnect.live for your registration status, programme, and updates.\n\nWarm regards,\nTeam Bharat Connect`;
+    window.open(
+      gmailComposeUrl({ bcc: activeEmails.join(','), subject, body }),
+      '_blank',
+      'noopener,noreferrer',
+    );
   };
 
   return (
@@ -2271,10 +2345,10 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
             <span className="text-xs font-mono uppercase tracking-widest text-gold-text">Dedicated Desk</span>
           </div>
           <h1 className="mt-1 font-serif text-2xl sm:text-3xl font-medium text-fg">
-            AIMF Registrations &amp; Accreditations
+            {config.heading}
           </h1>
           <p className="mt-1 text-sm text-fg-3">
-            Atal Innovation Mission Forum complimentary startup registrations and accreditations.
+            {config.subtitle}
           </p>
         </div>
       </div>
@@ -2282,8 +2356,8 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
       {/* KPI Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="surface-card rounded-2xl p-4 sm:p-5 border border-line">
-          <span className="text-xs text-fg-3 font-medium">Total AIMF Applications</span>
-          <p className="mt-2 font-serif text-2xl sm:text-3xl text-fg font-medium tabular-nums">{aimfRecords.length}</p>
+          <span className="text-xs text-fg-3 font-medium">{config.totalLabel}</span>
+          <p className="mt-2 font-serif text-2xl sm:text-3xl text-fg font-medium tabular-nums">{records.length}</p>
         </div>
         <div className="surface-card rounded-2xl p-4 sm:p-5 border border-line">
           <span className="text-xs text-[#FAB219] font-medium flex items-center gap-1.5">
@@ -2314,7 +2388,7 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
             className="ad-select text-xs h-10"
             aria-label="Filter by approval status"
           >
-            <option value="all">All Statuses ({aimfRecords.length})</option>
+            <option value="all">All Statuses ({records.length})</option>
             <option value="pending">Pending ({pendingCount})</option>
             <option value="approved">Approved ({approvedCount})</option>
             <option value="declined">Declined ({declinedCount})</option>
@@ -2334,11 +2408,12 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
         <div className="flex flex-wrap gap-2 items-center">
           <SearchBox value={q} onChange={setQ} />
           <button
-            onClick={emailApplicants}
-            title={aimfEmails.length ? `Email announcement in Gmail to ${aimfEmails.length} active AIMF applicant${aimfEmails.length === 1 ? '' : 's'}` : 'Open AIMF Gmail composer'}
-            className="btn-secondary h-10 px-3.5 text-sm shrink-0"
+            onClick={handleEmailClick}
+            disabled={!config.useAimfModal && !activeEmails.length}
+            title={config.emailTitle(activeEmails.length)}
+            className="btn-secondary h-10 px-3.5 text-sm shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <Mail className="w-4 h-4 text-fg-3" strokeWidth={1.5} /> Email Applicants ({aimfEmails.length})
+            <Mail className="w-4 h-4 text-fg-3" strokeWidth={1.5} /> {config.emailLabel(activeEmails.length)}
           </button>
           <button onClick={downloadCsv} className="btn-secondary h-10 px-3.5 text-sm shrink-0">
             <Download className="w-4 h-4 text-fg-3" strokeWidth={1.5} /> Export CSV
@@ -2346,16 +2421,16 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
         </div>
       </div>
 
-      {/* AIMF Table */}
+      {/* Portal Registrations Table */}
       <div className="rounded-2xl border border-line bg-surface-2 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[800px]">
             <thead>
               <tr className="text-left text-xs text-fg-3 border-b border-line bg-surface-1/40">
-                <th className="font-medium px-4 py-3">Accreditation ID</th>
+                <th className="font-medium px-4 py-3">{config.idCol}</th>
                 <th className="font-medium px-4 py-3">Applicant / Delegate</th>
-                <th className="font-medium px-3 py-3">Creative Enterprise / Troupe</th>
-                <th className="font-medium px-3 py-3">Category / Showcase</th>
+                <th className="font-medium px-3 py-3">{config.orgCol}</th>
+                <th className="font-medium px-3 py-3">{config.detailCol}</th>
                 <th className="font-medium px-3 py-3">Country</th>
                 <th className="font-medium px-3 py-3">Submitted</th>
                 <th className="font-medium px-3 py-3">Status</th>
@@ -2380,7 +2455,7 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
                     <span className="block text-xs text-fg-3">{r.email}</span>
                   </td>
                   <td className="px-3 py-3 text-fg-2 font-medium">{r.organisation || '—'}</td>
-                  <td className="px-3 py-3 text-xs text-fg-3">{r.detail || r.sector || 'AIMF Accreditation'}</td>
+                  <td className="px-3 py-3 text-xs text-fg-3">{r.detail || r.sector || config.defaultDetail}</td>
                   <td className="px-3 py-3 text-fg-2">{r.country || '—'}</td>
                   <td className="px-3 py-3 text-fg-3 whitespace-nowrap">{timeAgo(r.submittedAt)}</td>
                   <td className="px-3 py-3"><StatusBadge status={r.status} /></td>
@@ -2391,7 +2466,7 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
                           type="button"
                           onClick={() => decide(r.id, 'approved')}
                           className="h-8 px-2.5 rounded-lg bg-[#0CA30C]/15 border border-[#0CA30C]/40 text-[#3FC23F] hover:bg-[#0CA30C] hover:text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
-                          title={`Approve AIMF accreditation for ${r.name}`}
+                          title={config.approveTitle(r.name)}
                         >
                           <Check className="w-3.5 h-3.5" strokeWidth={2.5} /> Approve
                         </button>
@@ -2401,7 +2476,7 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
                           type="button"
                           onClick={() => decide(r.id, 'declined')}
                           className="h-8 px-2.5 rounded-lg border border-line text-fg-3 hover:border-[#D03B3B] hover:text-[#E66767] hover:bg-[#D03B3B]/10 text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
-                          title={`Decline AIMF accreditation for ${r.name}`}
+                          title={config.declineTitle(r.name)}
                         >
                           <X className="w-3.5 h-3.5" strokeWidth={2} /> Decline
                         </button>
@@ -2433,14 +2508,14 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
             </tbody>
           </table>
         </div>
-        {rows.length === 0 && <Empty text="No AIMF registrations match these filters." />}
+        {rows.length === 0 && <Empty text={config.emptyText} />}
         <p className="px-5 py-3 border-t border-line text-xs text-fg-3">
-          {rows.length} of {aimfRecords.length} AIMF records{rows.length > 200 ? ' · showing the latest 200' : ''}
+          {rows.length} of {records.length} {config.noun} records{rows.length > 200 ? ' · showing the latest 200' : ''}
         </p>
       </div>
 
-      {emailModalOpen && (
-        <AimfEmailModal recipients={aimfEmails} onClose={() => setEmailModalOpen(false)} />
+      {config.useAimfModal && emailModalOpen && (
+        <AimfEmailModal recipients={activeEmails} onClose={() => setEmailModalOpen(false)} />
       )}
     </div>
   );

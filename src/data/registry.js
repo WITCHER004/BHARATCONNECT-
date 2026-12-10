@@ -841,7 +841,8 @@ export const ADMIN_EMAILS = [
   'surishri03@gmail.com',
   'intouch.vijay@gmail.com',
   'amitabh2227@gmail.com',
-  'ayushra6111@gmail.com'
+  'ayushra6111@gmail.com',
+  'info@bharatconnect.live',
 ];
 
 /* Is this signed-in account an admin? (listed above, or an admins/{email} document added in the Firebase console) */

@@ -77,7 +77,7 @@ SECRETARIAT & ACCREDITATION:
               </span>
             </div>
             <p className="mt-6 text-sm leading-[22px] text-fg-2 max-w-sm">
-              Strategic partnerships between India and 22 Arab countries. Organised by the India &amp; Arab Countries Chamber of Commerce, Industry &amp; Agriculture (IACCIA) with Eventz Unlimited.
+              Strategic partnerships between India and 22 Arab countries. Organised by the India &amp; Arab Countries Chamber of Commerce, Industry &amp; Agriculture (IACCIA).
             </p>
             <p className="mt-6 ref-line">18–19 Dec 2026 · Palash Hall, 6F · Yashobhoomi</p>
           </div>
@@ -145,7 +145,7 @@ SECRETARIAT & ACCREDITATION:
 
         {/* Bottom row */}
         <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <p className="ref-line">© 2026 Bharat Connect · Organised by IACCIA with Eventz Unlimited</p>
+          <p className="ref-line">© 2026 Bharat Connect</p>
           <div className="flex items-center gap-6 text-sm text-fg-3">
             <span className="hover:text-fg-2 transition-colors duration-150 cursor-pointer">Protocol rules</span>
             <span className="hover:text-fg-2 transition-colors duration-150 cursor-pointer">Visa clearance</span>
