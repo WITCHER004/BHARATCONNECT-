@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import emailjs from '@emailjs/browser';
-import { welcomeEmail, receivedEmail, adminAlertEmail, decisionEmail, esc } from '../src/data/emails.js';
-import { sendWelcomeEmail, sendFormSubmissionEmail } from '../src/data/mailer.js';
+import { welcomeEmail, receivedEmail, adminAlertEmail, decisionEmail, aimfDelegateEmail, esc } from '../src/data/emails.js';
+import { sendWelcomeEmail, sendFormSubmissionEmail, sendAimfBatchEmail, OFFICIAL_SENDER_EMAIL } from '../src/data/mailer.js';
 
 const app = { ref: 'BMF.BC-SEO-00007', type: 'startup', name: 'Asha <script>', email: 'a@example.com', organisation: 'Asha & Co', status: 'pending' };
 
@@ -114,4 +114,46 @@ test('sendFormSubmissionEmail uses template_7t66wzf, Applicant fallback, and han
   const failMock = t.mock.method(emailjs, 'send', async () => { throw new Error('timeout'); });
   await assert.doesNotReject(() => sendFormSubmissionEmail('Test', 'test@example.com'));
   assert.equal(failMock.mock.callCount(), 1);
+});
+
+test('aimfDelegateEmail uses exact HTML template and official info@bharatconnect.live sender', () => {
+  const m = aimfDelegateEmail();
+  assert.equal(OFFICIAL_SENDER_EMAIL, 'info@bharatconnect.live');
+  assert.equal(m.from, 'Bharat Connect <info@bharatconnect.live>');
+  assert.equal(m.replyTo, 'info@bharatconnect.live');
+  assert.equal(m.subject, 'AIMF Registration - Bharat Connect 2026');
+  assert.match(m.html, /https:\/\/i\.ibb\.co\/twMGqQ11\/header\.jpg/);
+  assert.match(m.html, /https:\/\/i\.ibb\.co\/R4MmDWyr\/footer\.jpg/);
+  assert.match(m.html, /Dear <strong>AIMF Delegate<\/strong>/);
+  assert.match(m.html, /Atal Innovation Mission Forum \(AIMF\)/);
+  assert.match(m.html, /mailto:info@bharatconnect\.live/);
+});
+
+test('sendAimfBatchEmail posts HTML template to free Apps Script endpoint without EmailJS', async (t) => {
+  const emailjsMock = t.mock.method(emailjs, 'send', async () => { throw new Error('EmailJS should not be called'); });
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ ok: true, sent: 2, failed: 0 }),
+  }));
+
+  const missing = await sendAimfBatchEmail(['a@example.com']);
+  assert.equal(missing.ok, false);
+  assert.equal(missing.reason, 'missing-mailer-url');
+
+  const res = await sendAimfBatchEmail(['A@example.com', 'b@example.com', 'a@example.com'], {
+    idToken: 'tok-123',
+    endpointUrl: 'https://script.google.com/macros/s/test-id/exec',
+  });
+  assert.deepEqual(res, { ok: true, sent: 2, failed: 0 });
+  assert.equal(emailjsMock.mock.callCount(), 0);
+  assert.equal(fetchMock.mock.callCount(), 1);
+  const [calledUrl, init] = fetchMock.mock.calls[0].arguments;
+  assert.equal(calledUrl, 'https://script.google.com/macros/s/test-id/exec');
+  assert.equal(init.headers['Content-Type'], 'text/plain;charset=utf-8');
+  const body = JSON.parse(init.body);
+  assert.equal(body.idToken, 'tok-123');
+  assert.deepEqual(body.recipients, ['a@example.com', 'b@example.com']);
+  assert.equal(body.subject, 'AIMF Registration - Bharat Connect 2026');
+  assert.match(body.html, /https:\/\/i\.ibb\.co\/twMGqQ11\/header\.jpg/);
 });

@@ -3,9 +3,11 @@ import {
   LayoutDashboard, ClipboardCheck, Users, LogIn, Search, ExternalLink, Lock, Check, X,
   Download, ArrowUpRight, Undo2, Database, LogOut, Activity, Menu, BellRing,
   HelpCircle, MessageSquare, Flag, Copy, AlertCircle, Mail, Phone, Building2, UserCheck, CheckCircle2,
-  ShieldCheck, FileText, Trash2, Sparkles, Clock, Eye, EyeOff
+  ShieldCheck, FileText, Trash2, Sparkles, Clock, Eye, EyeOff, Send, Code,
 } from 'lucide-react';
 import { currentEvent } from '../data/events';
+import { aimfDelegateEmail, AIMF_EMAIL_TEMPLATE_HTML } from '../data/emails';
+import { sendAimfBatchEmail, getFreeMailerUrl, setFreeMailerUrl, OFFICIAL_SENDER_EMAIL } from '../data/mailer';
 import { onAuthStateChanged, signInWithPopup, signInWithEmailAndPassword, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import AuthForm from '../auth/AuthForm';
@@ -1922,10 +1924,263 @@ function toAimfCsv(rows) {
   return [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
 }
 
+function AimfEmailModal({ recipients, onClose }) {
+  const baseMail = aimfDelegateEmail();
+  const [selected, setSelected] = useState(() => recipients);
+  const [subject, setSubject] = useState(baseMail.subject);
+  const [mailerUrl, setMailerUrl] = useState(() => getFreeMailerUrl());
+  const [tab, setTab] = useState('preview'); // 'preview' | 'html'
+  const [copied, setCopied] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendResult, setSendResult] = useState(null);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const toggleRecipient = (email) => {
+    setSelected((prev) => (prev.includes(email) ? prev.filter((e) => e !== email) : [...prev, email]));
+  };
+
+  const copyHtml = async () => {
+    try {
+      await navigator.clipboard.writeText(AIMF_EMAIL_TEMPLATE_HTML);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch { /* clipboard unavailable */ }
+  };
+
+  const handleSend = async () => {
+    if (!selected.length || sending) return;
+    setSending(true);
+    setSendResult(null);
+    setFreeMailerUrl(mailerUrl);
+    const idToken = await auth.currentUser?.getIdToken().catch(() => '');
+    const res = await sendAimfBatchEmail(selected, {
+      subject,
+      html: AIMF_EMAIL_TEMPLATE_HTML,
+      idToken,
+      endpointUrl: mailerUrl,
+    });
+    setSending(false);
+    setSendResult(res);
+  };
+
+  const openMailClient = () => {
+    window.location.href = `mailto:?bcc=${encodeURIComponent(selected.join(','))}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(baseMail.text)}`;
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Send AIMF Delegate Email">
+      <div className="absolute inset-0 bg-black/70 animate-fade-in" onClick={onClose} />
+      <div className="relative w-full max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line-strong bg-surface-0 shadow-2xl animate-slide-up">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 px-6 py-4 bg-surface-0/95 backdrop-blur border-b border-line">
+          <div>
+            <p className="text-[11px] font-mono uppercase tracking-widest text-gold-text">Official AIMF Communication</p>
+            <h2 className="font-serif text-xl text-fg">Email AIMF Delegates</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="w-9 h-9 rounded-lg text-fg-3 hover:text-fg hover:bg-surface-3 flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4" strokeWidth={1.5} />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-5">
+          {/* Locked Official Sender */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-xl border border-line bg-surface-2/70 px-3.5 py-2.5">
+              <span className="block text-[11px] font-mono uppercase tracking-wider text-fg-3">From (Locked)</span>
+              <span className="mt-1 flex items-center gap-2 text-sm font-medium text-gold-text">
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                Team Bharat Connect &lt;{OFFICIAL_SENDER_EMAIL}&gt;
+              </span>
+            </div>
+            <div className="rounded-xl border border-line bg-surface-2/70 px-3.5 py-2.5">
+              <span className="block text-[11px] font-mono uppercase tracking-wider text-fg-3">Reply-To</span>
+              <span className="mt-1 block text-sm font-mono text-fg">{OFFICIAL_SENDER_EMAIL}</span>
+            </div>
+          </div>
+
+          {/* Subject */}
+          <div>
+            <label htmlFor="aimf-email-subject" className="block text-xs font-mono uppercase tracking-wider text-fg-3 mb-1.5">
+              Subject
+            </label>
+            <input
+              id="aimf-email-subject"
+              type="text"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl bg-surface-2 border border-line text-sm text-fg focus:outline-none focus:border-gold-foil"
+            />
+          </div>
+
+          {/* Recipients */}
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-mono uppercase tracking-wider text-fg-3">
+                Recipients ({selected.length} of {recipients.length} selected)
+              </span>
+              <div className="flex items-center gap-3 text-xs">
+                <button type="button" onClick={() => setSelected(recipients)} className="text-gold-text hover:underline cursor-pointer">
+                  Select all
+                </button>
+                <button type="button" onClick={() => setSelected([])} className="text-fg-3 hover:text-fg cursor-pointer">
+                  Clear
+                </button>
+              </div>
+            </div>
+            <div className="max-h-28 overflow-y-auto rounded-xl border border-line bg-surface-1/60 p-2.5 flex flex-wrap gap-1.5">
+              {recipients.map((email) => {
+                const active = selected.includes(email);
+                return (
+                  <button
+                    key={email}
+                    type="button"
+                    onClick={() => toggleRecipient(email)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-mono border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-gold-foil/15 border-gold-foil/40 text-gold-text'
+                        : 'bg-surface-2 border-line text-fg-3 hover:text-fg'
+                    }`}
+                  >
+                    {email}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* HTML Template Preview / Code */}
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div className="inline-flex rounded-xl bg-surface-2 border border-line p-1">
+                <button
+                  type="button"
+                  onClick={() => setTab('preview')}
+                  className={`px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer ${
+                    tab === 'preview' ? 'bg-surface-3 text-gold-text' : 'text-fg-3 hover:text-fg'
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5" /> HTML Preview
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('html')}
+                  className={`px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer ${
+                    tab === 'html' ? 'bg-surface-3 text-gold-text' : 'text-fg-3 hover:text-fg'
+                  }`}
+                >
+                  <Code className="w-3.5 h-3.5" /> HTML Source
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={copyHtml}
+                className="btn-secondary h-8 px-3 text-xs"
+              >
+                {copied ? <Check className="w-3.5 h-3.5 text-[#0CA30C]" /> : <Copy className="w-3.5 h-3.5 text-fg-3" />}
+                {copied ? 'HTML copied' : 'Copy HTML template'}
+              </button>
+            </div>
+
+            {tab === 'preview' ? (
+              <iframe
+                srcDoc={AIMF_EMAIL_TEMPLATE_HTML}
+                title="AIMF Registration - Bharat Connect 2026 Email Preview"
+                sandbox=""
+                className="w-full h-[420px] rounded-xl border border-line bg-[#EEF1F7]"
+              />
+            ) : (
+              <pre className="w-full h-[420px] overflow-auto rounded-xl border border-line bg-surface-1 p-4 text-xs font-mono text-fg-2 whitespace-pre-wrap">
+                {AIMF_EMAIL_TEMPLATE_HTML}
+              </pre>
+            )}
+          </div>
+
+          {/* Free Google Workspace Mailer URL */}
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label htmlFor="aimf-mailer-url" className="block text-xs font-mono uppercase tracking-wider text-fg-3">
+                Free Google Workspace Mailer URL (₹0 · 1,500/day via {OFFICIAL_SENDER_EMAIL})
+              </label>
+              <span className="text-[11px] font-mono text-emerald-400">No EmailJS fees</span>
+            </div>
+            <input
+              id="aimf-mailer-url"
+              type="url"
+              value={mailerUrl}
+              onChange={(e) => { setMailerUrl(e.target.value); setFreeMailerUrl(e.target.value); }}
+              placeholder="https://script.google.com/macros/s/.../exec"
+              className="w-full h-10 px-3 rounded-xl bg-surface-2 border border-line text-xs font-mono text-fg focus:outline-none focus:border-gold-foil"
+            />
+          </div>
+
+          {sendResult && (
+            <div
+              role="status"
+              className={`rounded-xl border p-3.5 text-xs leading-relaxed ${
+                sendResult.ok
+                  ? 'bg-[#0CA30C]/10 border-[#0CA30C]/30 text-[#4cc38a]'
+                  : 'bg-[#FAB219]/10 border-[#FAB219]/30 text-[#FAB219]'
+              }`}
+            >
+              {sendResult.reason === 'missing-mailer-url' ? (
+                <>
+                  Deploy <span className="font-mono font-semibold">email-templates/google-apps-script-mailer.gs</span> at{' '}
+                  <span className="font-mono">script.google.com</span> while signed in as <span className="font-mono">{OFFICIAL_SENDER_EMAIL}</span> (100% free, no EmailJS charges) and paste the Web App URL above — or use <strong>Copy HTML template</strong> / <strong>Open Mail Client</strong> below.
+                </>
+              ) : sendResult.ok ? (
+                <>Sent HTML email to {sendResult.sent} AIMF delegate{sendResult.sent === 1 ? '' : 's'} for free from {OFFICIAL_SENDER_EMAIL}.</>
+              ) : (
+                <>Sent {sendResult.sent} email{sendResult.sent === 1 ? '' : 's'}, {sendResult.failed} failed{sendResult.error ? ` (${sendResult.error})` : ''}.</>
+              )}
+            </div>
+          )}
+
+          <div className="pt-4 border-t border-line flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={openMailClient}
+              disabled={!selected.length}
+              className="btn-secondary h-10 px-4 text-xs sm:text-sm disabled:opacity-50"
+            >
+              <Mail className="w-4 h-4 text-fg-3" strokeWidth={1.5} /> Open Mail Client (BCC)
+            </button>
+
+            <div className="flex items-center gap-2.5">
+              <button type="button" onClick={onClose} className="btn-secondary h-10 px-4 text-sm">
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={handleSend}
+                disabled={!selected.length || sending}
+                className="btn-primary h-10 px-5 text-sm font-semibold disabled:opacity-50"
+                title={`Send free via ${OFFICIAL_SENDER_EMAIL}`}
+              >
+                <Send className="w-4 h-4" strokeWidth={1.5} />
+                {sending ? 'Sending…' : `Send from ${OFFICIAL_SENDER_EMAIL} (${selected.length})`}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
   const [status, setStatus] = useState('all');
   const [q, setQ] = useState('');
   const [flagOnly, setFlagOnly] = useState(false);
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
 
   // Exclusively filter for AIMF registrations
   const aimfRecords = registrations.filter((r) => r.type === 'aimf');
@@ -1954,9 +2209,7 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
     .map((r) => r.email.toLowerCase()))];
 
   const emailApplicants = () => {
-    const subject = 'Update from Atal Innovation Mission Forum (AIMF) Secretariat';
-    const body = `Dear AIMF Delegate,\n\nThis is an official communication regarding your Atal Innovation Mission Forum (AIMF) registration for Bharat Connect 2026.\n\nPlease check your registration details in the portal or reply to this email if you have any questions.\n\nWarm regards,\nAIMF Secretariat · Bharat Connect 2026`;
-    window.location.href = `mailto:?bcc=${encodeURIComponent(aimfEmails.join(','))}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    setEmailModalOpen(true);
   };
 
   return (
@@ -2137,6 +2390,10 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
           {rows.length} of {aimfRecords.length} AIMF records{rows.length > 200 ? ' · showing the latest 200' : ''}
         </p>
       </div>
+
+      {emailModalOpen && (
+        <AimfEmailModal recipients={aimfEmails} onClose={() => setEmailModalOpen(false)} />
+      )}
     </div>
   );
 }

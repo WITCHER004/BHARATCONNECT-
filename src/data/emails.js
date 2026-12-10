@@ -4,6 +4,7 @@
 */
 
 export const FROM = 'Bharat Connect <info@bharatconnect.live>';
+export const SENDER_EMAIL = 'info@bharatconnect.live';
 export const SITE = 'https://www.bharatconnect.live';
 export const ADMIN_URL = `${SITE}/admin`;
 export const TERMS_URL = `${SITE}/terms/Bharat-Mahotsav-Festivals-LLP-Registration-Terms-and-Conditions-v1-04Nov2026.pdf`;
@@ -99,5 +100,90 @@ export function decisionEmail(r) {
     text: ok
       ? `Dear ${r.name || 'applicant'},\n\nYour ${what} (${r.ref}) has been approved. See you at Bharat Connect 2026, 18–19 December, Yashobhoomi, New Delhi.\n\n${SITE}`
       : `Dear ${r.name || 'applicant'},\n\nAfter review, your ${what} (${r.ref}) could not be approved.${r.note ? ` Reason: ${r.note}` : ''}\n\nReply to this email with any questions.`,
+  };
+}
+
+export const AIMF_EMAIL_TEMPLATE_HTML = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIMF Registration - Bharat Connect 2026</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #EEF1F7; font-family: Arial, Helvetica, sans-serif; color: #1B1F2A;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #EEF1F7; padding: 24px 10px;">
+    <tr>
+      <td align="center">
+        <!-- Main Container -->
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(6, 26, 69, 0.12);">
+          
+          <!-- Header Image -->
+          <tr>
+            <td align="center" style="padding: 0;">
+              <img src="https://i.ibb.co/twMGqQ11/header.jpg" alt="Bharat Connect - One India | One Vision | One Future" width="600" style="display: block; width: 100%; max-width: 600px; height: auto; border: 0;" />
+            </td>
+          </tr>
+
+          <!-- Main Email Body -->
+          <tr>
+            <td style="padding: 32px 40px 28px 40px; text-align: left; line-height: 1.6;">
+              <p style="margin: 0 0 16px 0; font-size: 15px; color: #1B1F2A;">
+                Dear <strong>AIMF Delegate</strong>,
+              </p>
+
+              <p style="margin: 0 0 16px 0; font-size: 15px; color: #333333;">
+                This is an official communication regarding your Atal Innovation Mission Forum (AIMF) registration for Bharat Connect 2026.
+              </p>
+
+              <p style="margin: 0 0 24px 0; font-size: 15px; color: #333333;">
+                Please check your registration details in the AIMF portal or reply to this email if you have any questions.
+              </p>
+
+              <p style="margin: 0; font-size: 15px; color: #1B1F2A;">
+                Warm regards,<br />
+                <strong style="color: #0B3A8C;">Team Bharat Connect</strong>
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer Image -->
+          <tr>
+            <td align="center" style="padding: 0;">
+              <img src="https://i.ibb.co/R4MmDWyr/footer.jpg" alt="Bharat Connect Footer" width="600" style="display: block; width: 100%; max-width: 600px; height: auto; border: 0;" />
+            </td>
+          </tr>
+
+          <!-- Contact Footer Bar -->
+          <tr>
+            <td align="center" style="background-color: #030E2B; padding: 14px 20px; color: #FFD27A; font-size: 12px; border-top: 1px solid #F5A623;">
+              <a href="https://www.bharatconnect.live" target="_blank" style="color: #FFD27A; text-decoration: none;">www.bharatconnect.live</a>
+              &nbsp;&nbsp;|&nbsp;&nbsp;
+              <a href="mailto:info@bharatconnect.live" style="color: #FFD27A; text-decoration: none;">info@bharatconnect.live</a>
+              &nbsp;&nbsp;|&nbsp;&nbsp;
+              <a href="tel:+919217400624" style="color: #FFD27A; text-decoration: none;">+91 92174 00624</a>
+            </td>
+          </tr>
+
+        </table>
+
+        <!-- Sub-footer -->
+        <p style="margin: 14px 0 0 0; font-size: 12px; color: #777777; text-align: center;">
+          &copy; 2026 Bharat Connect. All rights reserved.
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+/* 5. Official AIMF delegate communication sent from the admin portal. */
+export function aimfDelegateEmail({ subject = 'AIMF Registration - Bharat Connect 2026' } = {}) {
+  return {
+    from: FROM,
+    senderEmail: SENDER_EMAIL,
+    replyTo: SENDER_EMAIL,
+    subject,
+    html: AIMF_EMAIL_TEMPLATE_HTML,
+    text: 'Dear AIMF Delegate,\n\nThis is an official communication regarding your Atal Innovation Mission Forum (AIMF) registration for Bharat Connect 2026.\n\nPlease check your registration details in the AIMF portal or reply to this email if you have any questions.\n\nWarm regards,\nTeam Bharat Connect\nwww.bharatconnect.live | info@bharatconnect.live | +91 92174 00624',
   };
 }
