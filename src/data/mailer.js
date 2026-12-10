@@ -59,6 +59,44 @@ export function setFreeMailerUrl(url) {
 export const aimfEmailReady = () => Boolean(getFreeMailerUrl());
 
 /**
+ * Build a Gmail Web Compose URL (opens Gmail in browser instead of local mailto / Apple Mail).
+ */
+export function gmailComposeUrl({ to = '', bcc = '', subject = '', body = '' } = {}) {
+  const params = new URLSearchParams({
+    view: 'cm',
+    fs: '1',
+    authuser: SENDER_EMAIL,
+  });
+  if (to) params.set('to', to);
+  if (bcc) params.set('bcc', bcc);
+  if (subject) params.set('su', subject);
+  if (body) params.set('body', body);
+  return `https://mail.google.com/mail/?${params.toString()}`;
+}
+
+/**
+ * Copy rich HTML + plain-text fallback to clipboard so pasting into Gmail preserves images & layout.
+ */
+export async function copyRichEmailHtml(html, text = '') {
+  try {
+    if (typeof ClipboardItem !== 'undefined' && navigator?.clipboard?.write) {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text || html], { type: 'text/plain' }),
+        }),
+      ]);
+      return true;
+    }
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(html);
+      return true;
+    }
+  } catch { /* clipboard blocked */ }
+  return false;
+}
+
+/**
  * Shared non-blocking EmailJS template sender with name fallback.
  */
 async function sendTemplateEmail(templateId, userName, userEmail, defaultName, label) {

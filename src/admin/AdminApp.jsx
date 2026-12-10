@@ -7,7 +7,9 @@ import {
 } from 'lucide-react';
 import { currentEvent } from '../data/events';
 import { aimfDelegateEmail, AIMF_EMAIL_TEMPLATE_HTML } from '../data/emails';
-import { sendAimfBatchEmail, getFreeMailerUrl, setFreeMailerUrl, OFFICIAL_SENDER_EMAIL } from '../data/mailer';
+import {
+  sendAimfBatchEmail, getFreeMailerUrl, setFreeMailerUrl, gmailComposeUrl, copyRichEmailHtml, OFFICIAL_SENDER_EMAIL,
+} from '../data/mailer';
 import { onAuthStateChanged, signInWithPopup, signInWithEmailAndPassword, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import AuthForm from '../auth/AuthForm';
@@ -1532,9 +1534,14 @@ function QueryDesk({ queries, onOpen, onToggleFlag, onUpdateStatus }) {
                     <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                       {item.email && (
                         <a
-                          href={`mailto:${item.email}?subject=Re: [${item.id}] ${encodeURIComponent(item.subject || 'Bharat Connect Inquiry')}`}
+                          href={gmailComposeUrl({
+                            to: item.email,
+                            subject: `Re: [${item.id}] ${item.subject || 'Bharat Connect Inquiry'}`,
+                          })}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="h-8 w-8 rounded-lg border border-line text-fg-3 hover:text-fg hover:bg-surface-3 flex items-center justify-center transition-colors"
-                          title="Reply via Email"
+                          title="Reply in Gmail"
                         >
                           <Mail className="w-3.5 h-3.5" />
                         </a>
@@ -1926,11 +1933,14 @@ function toAimfCsv(rows) {
 
 function AimfEmailModal({ recipients, onClose }) {
   const baseMail = aimfDelegateEmail();
+  const [allRecipients, setAllRecipients] = useState(() => recipients);
   const [selected, setSelected] = useState(() => recipients);
+  const [customEmail, setCustomEmail] = useState('');
   const [subject, setSubject] = useState(baseMail.subject);
   const [mailerUrl, setMailerUrl] = useState(() => getFreeMailerUrl());
   const [tab, setTab] = useState('preview'); // 'preview' | 'html'
   const [copied, setCopied] = useState(false);
+  const [gmailNotice, setGmailNotice] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState(null);
 
@@ -1944,12 +1954,20 @@ function AimfEmailModal({ recipients, onClose }) {
     setSelected((prev) => (prev.includes(email) ? prev.filter((e) => e !== email) : [...prev, email]));
   };
 
+  const addCustomRecipient = () => {
+    const clean = customEmail.trim().toLowerCase();
+    if (!clean || !clean.includes('@')) return;
+    if (!allRecipients.includes(clean)) setAllRecipients((prev) => [...prev, clean]);
+    if (!selected.includes(clean)) setSelected((prev) => [...prev, clean]);
+    setCustomEmail('');
+  };
+
   const copyHtml = async () => {
-    try {
-      await navigator.clipboard.writeText(AIMF_EMAIL_TEMPLATE_HTML);
+    const ok = await copyRichEmailHtml(AIMF_EMAIL_TEMPLATE_HTML, baseMail.text);
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
-    } catch { /* clipboard unavailable */ }
+    }
   };
 
   const handleSend = async () => {
@@ -1968,8 +1986,14 @@ function AimfEmailModal({ recipients, onClose }) {
     setSendResult(res);
   };
 
-  const openMailClient = () => {
-    window.location.href = `mailto:?bcc=${encodeURIComponent(selected.join(','))}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(baseMail.text)}`;
+  const openInGmail = async () => {
+    const url = gmailComposeUrl({
+      bcc: selected.join(','),
+      subject,
+    });
+    await copyRichEmailHtml(AIMF_EMAIL_TEMPLATE_HTML, baseMail.text);
+    setGmailNotice(true);
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -2025,10 +2049,10 @@ function AimfEmailModal({ recipients, onClose }) {
           <div>
             <div className="flex items-center justify-between gap-2 mb-2">
               <span className="text-xs font-mono uppercase tracking-wider text-fg-3">
-                Recipients ({selected.length} of {recipients.length} selected)
+                Recipients ({selected.length} of {allRecipients.length} selected)
               </span>
               <div className="flex items-center gap-3 text-xs">
-                <button type="button" onClick={() => setSelected(recipients)} className="text-gold-text hover:underline cursor-pointer">
+                <button type="button" onClick={() => setSelected(allRecipients)} className="text-gold-text hover:underline cursor-pointer">
                   Select all
                 </button>
                 <button type="button" onClick={() => setSelected([])} className="text-fg-3 hover:text-fg cursor-pointer">
@@ -2037,7 +2061,7 @@ function AimfEmailModal({ recipients, onClose }) {
               </div>
             </div>
             <div className="max-h-28 overflow-y-auto rounded-xl border border-line bg-surface-1/60 p-2.5 flex flex-wrap gap-1.5">
-              {recipients.map((email) => {
+              {allRecipients.length ? allRecipients.map((email) => {
                 const active = selected.includes(email);
                 return (
                   <button
@@ -2053,7 +2077,26 @@ function AimfEmailModal({ recipients, onClose }) {
                     {email}
                   </button>
                 );
-              })}
+              }) : (
+                <span className="text-xs text-fg-3 px-1">No active AIMF applicants yet — add an email below to send or test.</span>
+              )}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <input
+                type="email"
+                value={customEmail}
+                onChange={(e) => setCustomEmail(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomRecipient(); } }}
+                placeholder="Add recipient email (e.g. delegate@company.com)"
+                className="flex-1 h-9 px-3 rounded-xl bg-surface-2 border border-line text-xs text-fg focus:outline-none focus:border-gold-foil"
+              />
+              <button
+                type="button"
+                onClick={addCustomRecipient}
+                className="btn-secondary h-9 px-3 text-xs shrink-0"
+              >
+                Add
+              </button>
             </div>
           </div>
 
@@ -2122,6 +2165,12 @@ function AimfEmailModal({ recipients, onClose }) {
             />
           </div>
 
+          {gmailNotice && (
+            <div role="status" className="rounded-xl border border-[#0CA30C]/30 bg-[#0CA30C]/10 p-3.5 text-xs text-[#4cc38a] leading-relaxed">
+              Gmail Compose opened in a new tab (account: <span className="font-mono">{OFFICIAL_SENDER_EMAIL}</span>) with the formatted HTML template copied to your clipboard — click inside the Gmail message box and press <strong>Cmd+V</strong> (or <strong>Ctrl+V</strong>) to paste the full design.
+            </div>
+          )}
+
           {sendResult && (
             <div
               role="status"
@@ -2133,8 +2182,8 @@ function AimfEmailModal({ recipients, onClose }) {
             >
               {sendResult.reason === 'missing-mailer-url' ? (
                 <>
-                  Deploy <span className="font-mono font-semibold">email-templates/google-apps-script-mailer.gs</span> at{' '}
-                  <span className="font-mono">script.google.com</span> while signed in as <span className="font-mono">{OFFICIAL_SENDER_EMAIL}</span> (100% free, no EmailJS charges) and paste the Web App URL above — or use <strong>Copy HTML template</strong> / <strong>Open Mail Client</strong> below.
+                  For 1-click auto-send without opening Gmail, deploy <span className="font-mono font-semibold">email-templates/google-apps-script-mailer.gs</span> at{' '}
+                  <span className="font-mono">script.google.com</span> while signed in as <span className="font-mono">{OFFICIAL_SENDER_EMAIL}</span> and paste the Web App URL above — or click <strong>Open in Gmail</strong> below right now.
                 </>
               ) : sendResult.ok ? (
                 <>Sent HTML email to {sendResult.sent} AIMF delegate{sendResult.sent === 1 ? '' : 's'} for free from {OFFICIAL_SENDER_EMAIL}.</>
@@ -2147,11 +2196,11 @@ function AimfEmailModal({ recipients, onClose }) {
           <div className="pt-4 border-t border-line flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
-              onClick={openMailClient}
-              disabled={!selected.length}
-              className="btn-secondary h-10 px-4 text-xs sm:text-sm disabled:opacity-50"
+              onClick={openInGmail}
+              className="btn-primary h-10 px-4 text-xs sm:text-sm font-semibold"
+              title={`Open Gmail Compose as ${OFFICIAL_SENDER_EMAIL} with HTML template copied`}
             >
-              <Mail className="w-4 h-4 text-fg-3" strokeWidth={1.5} /> Open Mail Client (BCC)
+              <Mail className="w-4 h-4" strokeWidth={1.5} /> Open in Gmail ({selected.length})
             </button>
 
             <div className="flex items-center gap-2.5">
@@ -2161,12 +2210,12 @@ function AimfEmailModal({ recipients, onClose }) {
               <button
                 type="button"
                 onClick={handleSend}
-                disabled={!selected.length || sending}
-                className="btn-primary h-10 px-5 text-sm font-semibold disabled:opacity-50"
-                title={`Send free via ${OFFICIAL_SENDER_EMAIL}`}
+                disabled={!selected.length || sending || !mailerUrl.trim()}
+                className="btn-secondary h-10 px-4 text-xs sm:text-sm font-medium disabled:opacity-50"
+                title={mailerUrl.trim() ? `Auto-send HTML via ${OFFICIAL_SENDER_EMAIL}` : 'Paste your Google Apps Script URL above to enable 1-click auto-send'}
               >
                 <Send className="w-4 h-4" strokeWidth={1.5} />
-                {sending ? 'Sending…' : `Send from ${OFFICIAL_SENDER_EMAIL} (${selected.length})`}
+                {sending ? 'Sending…' : `Auto-Send (${selected.length})`}
               </button>
             </div>
           </div>
@@ -2286,9 +2335,8 @@ function AimfRegistrations({ registrations, onOpen, onToggleFlag }) {
           <SearchBox value={q} onChange={setQ} />
           <button
             onClick={emailApplicants}
-            disabled={!aimfEmails.length}
-            title={aimfEmails.length ? `Email announcement to ${aimfEmails.length} active AIMF applicant${aimfEmails.length === 1 ? '' : 's'}` : 'No active AIMF applicants'}
-            className="btn-secondary h-10 px-3.5 text-sm shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+            title={aimfEmails.length ? `Email announcement in Gmail to ${aimfEmails.length} active AIMF applicant${aimfEmails.length === 1 ? '' : 's'}` : 'Open AIMF Gmail composer'}
+            className="btn-secondary h-10 px-3.5 text-sm shrink-0"
           >
             <Mail className="w-4 h-4 text-fg-3" strokeWidth={1.5} /> Email Applicants ({aimfEmails.length})
           </button>
@@ -2436,7 +2484,11 @@ function Registrations({ registrations, onOpen, onToggleFlag }) {
     const when = new Date(event.start).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
     const subject = `Reminder: ${event.name} on ${when}`;
     const body = `Dear founder,\n\nThis is a reminder that ${event.name} (${event.subtitle}) begins on ${when} at ${event.venue}.\n\n${event.startupNote}\n\nSign in to your startup page on the Bharat Connect website for your registration details, the programme and live updates during the event.\n\nRegards,\nBharat Connect Secretariat`;
-    window.location.href = `mailto:?bcc=${encodeURIComponent(startupEmails.join(','))}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.open(
+      gmailComposeUrl({ bcc: startupEmails.join(','), subject, body }),
+      '_blank',
+      'noopener,noreferrer',
+    );
   };
 
   return (
@@ -2859,7 +2911,12 @@ export function Drawer({ record, onClose, onToggleFlag, onUpdateStatus }) {
           {r.email && (
             <div className="mt-5 pt-3 border-t border-line flex items-center justify-between">
               <a
-                href={`mailto:${r.email}?subject=${encodeURIComponent(`Bharat Connect 2026: Reference ${r.id}`)}`}
+                href={gmailComposeUrl({
+                  to: r.email,
+                  subject: `Bharat Connect 2026: Reference ${r.id}`,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-sm text-gold-text hover:text-fg font-medium"
               >
                 <Mail className="w-4 h-4" strokeWidth={1.5} /> Email {r.name?.split(' ')[0] || 'submitter'} <ArrowUpRight className="w-4 h-4" strokeWidth={1.5} />
