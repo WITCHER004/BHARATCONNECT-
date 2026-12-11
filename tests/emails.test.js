@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import emailjs from '@emailjs/browser';
 import { welcomeEmail, receivedEmail, adminAlertEmail, decisionEmail, aimfDelegateEmail, esc } from '../src/data/emails.js';
-import { sendWelcomeEmail, sendFormSubmissionEmail, sendAimfBatchEmail, gmailComposeUrl, OFFICIAL_SENDER_EMAIL } from '../src/data/mailer.js';
+import { sendWelcomeEmail, sendFormSubmissionEmail, sendAimfBatchEmail, gmailComposeUrl, copyRichEmailHtml, OFFICIAL_SENDER_EMAIL } from '../src/data/mailer.js';
 
 const app = { ref: 'BMF.BC-SEO-00007', type: 'startup', name: 'Asha <script>', email: 'a@example.com', organisation: 'Asha & Co', status: 'pending' };
 
@@ -158,10 +158,12 @@ test('sendAimfBatchEmail posts HTML template to free Apps Script endpoint withou
   assert.match(body.html, /https:\/\/i\.ibb\.co\/twMGqQ11\/header\.jpg/);
 });
 
-test('gmailComposeUrl generates Gmail Web Compose URL targeting info@bharatconnect.live', () => {
+test('gmailComposeUrl generates Gmail Web Compose URL targeting info@bharatconnect.live with optional body', () => {
+  const { subject, text } = aimfDelegateEmail();
   const url = gmailComposeUrl({
     bcc: 'a@example.com,b@example.com',
-    subject: 'AIMF Registration - Bharat Connect 2026',
+    subject,
+    body: text,
   });
   assert.match(url, /^https:\/\/mail\.google\.com\/mail\/\?/);
   const parsed = new URL(url);
@@ -170,6 +172,8 @@ test('gmailComposeUrl generates Gmail Web Compose URL targeting info@bharatconne
   assert.equal(parsed.searchParams.get('authuser'), 'info@bharatconnect.live');
   assert.equal(parsed.searchParams.get('bcc'), 'a@example.com,b@example.com');
   assert.equal(parsed.searchParams.get('su'), 'AIMF Registration - Bharat Connect 2026');
+  assert.equal(parsed.searchParams.get('body'), text);
+  assert.match(parsed.searchParams.get('body'), /Dear AIMF Delegate/);
 });
 
 test('gmailComposeUrl and sendAimfBatchEmail support unlocked custom sender fields', async (t) => {
@@ -198,4 +202,10 @@ test('gmailComposeUrl and sendAimfBatchEmail support unlocked custom sender fiel
   assert.equal(body.fromName, 'AIMF Desk');
   assert.equal(body.fromEmail, 'desk@bharatconnect.live');
   assert.equal(body.replyTo, 'reply@bharatconnect.live');
+});
+
+test('copyRichEmailHtml returns false when rich ClipboardItem is unavailable instead of copying raw HTML source', async () => {
+  const { html, text } = aimfDelegateEmail();
+  const ok = await copyRichEmailHtml(html, text);
+  assert.equal(ok, false);
 });

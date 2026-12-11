@@ -10,6 +10,7 @@ import { aimfDelegateEmail, AIMF_EMAIL_TEMPLATE_HTML } from '../data/emails';
 import {
   sendAimfBatchEmail, getFreeMailerUrl, setFreeMailerUrl, gmailComposeUrl, copyRichEmailHtml, OFFICIAL_SENDER_EMAIL,
 } from '../data/mailer';
+import appsScriptSource from '../../email-templates/google-apps-script-mailer.gs?raw';
 import { onAuthStateChanged, signInWithPopup, signInWithEmailAndPassword, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import AuthForm from '../auth/AuthForm';
@@ -2003,9 +2004,11 @@ function AimfEmailModal({ recipients, onClose }) {
   const [mailerUrl, setMailerUrl] = useState(() => getFreeMailerUrl());
   const [tab, setTab] = useState('preview'); // 'preview' | 'html'
   const [copied, setCopied] = useState(false);
-  const [gmailNotice, setGmailNotice] = useState(false);
+  const [gmailNotice, setGmailNotice] = useState(null); // null | 'copied' | 'plain'
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState(null);
+  const [showSetup, setShowSetup] = useState(false);
+  const [scriptCopied, setScriptCopied] = useState(false);
 
   const cleanFromEmail = fromEmail.trim() || OFFICIAL_SENDER_EMAIL;
   const cleanReplyTo = replyTo.trim() || cleanFromEmail;
@@ -2029,15 +2032,39 @@ function AimfEmailModal({ recipients, onClose }) {
   };
 
   const copyHtml = async () => {
-    const ok = await copyRichEmailHtml(AIMF_EMAIL_TEMPLATE_HTML, baseMail.text);
+    let ok = await copyRichEmailHtml(AIMF_EMAIL_TEMPLATE_HTML, baseMail.text);
+    if (!ok && tab === 'html' && navigator?.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(AIMF_EMAIL_TEMPLATE_HTML);
+        ok = true;
+      } catch {
+        ok = false;
+      }
+    }
     if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     }
   };
 
+  const copyAppsScript = async () => {
+    if (!navigator?.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(appsScriptSource);
+      setScriptCopied(true);
+      setTimeout(() => setScriptCopied(false), 1800);
+    } catch {
+      /* clipboard blocked */
+    }
+  };
+
   const handleSend = async () => {
     if (!selected.length || sending) return;
+    if (!mailerUrl.trim()) {
+      setShowSetup(true);
+      setSendResult({ ok: false, reason: 'missing-mailer-url', sent: 0, failed: 0 });
+      return;
+    }
     setSending(true);
     setSendResult(null);
     setFreeMailerUrl(mailerUrl);
@@ -2056,13 +2083,20 @@ function AimfEmailModal({ recipients, onClose }) {
   };
 
   const openInGmail = async () => {
+    if (!selected.length) return;
     const url = gmailComposeUrl({
       bcc: selected.join(','),
       subject,
+      body: baseMail.text,
       authuser: cleanFromEmail,
     });
-    await copyRichEmailHtml(AIMF_EMAIL_TEMPLATE_HTML, baseMail.text);
-    setGmailNotice(true);
+    let htmlCopied = false;
+    try {
+      htmlCopied = await copyRichEmailHtml(AIMF_EMAIL_TEMPLATE_HTML, baseMail.text);
+    } catch {
+      htmlCopied = false;
+    }
+    setGmailNotice(htmlCopied ? 'copied' : 'plain');
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
@@ -2250,11 +2284,17 @@ function AimfEmailModal({ recipients, onClose }) {
 
           {/* Free Google Workspace Mailer URL */}
           <div>
-            <div className="flex items-center justify-between gap-2 mb-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
               <label htmlFor="aimf-mailer-url" className="block text-xs font-mono uppercase tracking-wider text-fg-3">
                 Free Google Workspace Mailer URL (₹0 · 1,500/day via {cleanFromEmail})
               </label>
-              <span className="text-[11px] font-mono text-emerald-400">No EmailJS fees</span>
+              <button
+                type="button"
+                onClick={() => setShowSetup((v) => !v)}
+                className="text-[11px] font-mono text-gold-text hover:underline cursor-pointer"
+              >
+                {showSetup ? 'Hide 2-min HTML setup' : 'How to send this HTML email automatically →'}
+              </button>
             </div>
             <input
               id="aimf-mailer-url"
@@ -2264,11 +2304,57 @@ function AimfEmailModal({ recipients, onClose }) {
               placeholder="https://script.google.com/macros/s/.../exec"
               className="w-full h-10 px-3 rounded-xl bg-surface-2 border border-line text-xs font-mono text-fg focus:outline-none focus:border-gold-foil"
             />
+            {showSetup && (
+              <div className="mt-2.5 rounded-xl border border-gold-foil/30 bg-surface-2/80 p-3.5 space-y-2.5 text-xs text-fg-2 leading-relaxed">
+                <p className="text-fg font-medium">
+                  Gmail Compose links can only pre-fill plain text. To send the full visual HTML banner shown above directly from <span className="font-mono text-gold-text">{cleanFromEmail}</span> in 1 click:
+                </p>
+                <ol className="list-decimal pl-4 space-y-1">
+                  <li>
+                    Click{' '}
+                    <button
+                      type="button"
+                      onClick={copyAppsScript}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-gold-foil/40 bg-gold-foil/15 text-gold-text font-medium hover:bg-gold-foil/25 cursor-pointer"
+                    >
+                      {scriptCopied ? <Check className="w-3 h-3 text-[#0CA30C]" /> : <Copy className="w-3 h-3" />}
+                      {scriptCopied ? 'Apps Script copied' : 'Copy Apps Script code'}
+                    </button>
+                  </li>
+                  <li>
+                    Open{' '}
+                    <a
+                      href="https://script.google.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-gold-text underline"
+                    >
+                      script.google.com <ExternalLink className="w-3 h-3" />
+                    </a>{' '}
+                    while signed in as <span className="font-mono">{cleanFromEmail}</span>, create a <strong>New project</strong>, and paste the code.
+                  </li>
+                  <li>
+                    Click <strong>Deploy → New deployment → Web app</strong>, set <strong>Execute as: Me</strong> and <strong>Who has access: Anyone</strong>, then authorize Gmail access.
+                  </li>
+                  <li>
+                    Paste the generated <span className="font-mono">/exec</span> URL into the box above and click <strong>Auto-Send HTML</strong>.
+                  </li>
+                </ol>
+              </div>
+            )}
           </div>
 
           {gmailNotice && (
             <div role="status" className="rounded-xl border border-[#0CA30C]/30 bg-[#0CA30C]/10 p-3.5 text-xs text-[#4cc38a] leading-relaxed">
-              Gmail Compose opened in a new tab (account: <span className="font-mono">{cleanFromEmail}</span>) with the formatted HTML template copied to your clipboard — click inside the Gmail message box and press <strong>Cmd+V</strong> (or <strong>Ctrl+V</strong>) to paste the full design.
+              {gmailNotice === 'copied' ? (
+                <>
+                  Gmail Compose opened in a new tab (account: <span className="font-mono">{cleanFromEmail}</span>) with the plain-text message pre-filled, and the formatted HTML template copied to your clipboard — to replace it with the full visual banner design, select all (<strong>Cmd+A</strong> / <strong>Ctrl+A</strong>) in the Gmail message box and paste (<strong>Cmd+V</strong> / <strong>Ctrl+V</strong>).
+                </>
+              ) : (
+                <>
+                  Gmail Compose opened in a new tab (account: <span className="font-mono">{cleanFromEmail}</span>) with the plain-text message pre-filled. To send the HTML banner design automatically, configure your Google Apps Script URL above and use <strong>Auto-Send HTML</strong>, or click <strong>Copy HTML template</strong> first.
+                </>
+              )}
             </div>
           )}
 
@@ -2283,8 +2369,7 @@ function AimfEmailModal({ recipients, onClose }) {
             >
               {sendResult.reason === 'missing-mailer-url' ? (
                 <>
-                  For 1-click auto-send without opening Gmail, deploy <span className="font-mono font-semibold">email-templates/google-apps-script-mailer.gs</span> at{' '}
-                  <span className="font-mono">script.google.com</span> while signed in as <span className="font-mono">{cleanFromEmail}</span> and paste the Web App URL above — or click <strong>Open in Gmail</strong> below right now.
+                  Google Workspace Mailer URL is not linked yet — follow the 4 steps above to send this HTML email directly from <span className="font-mono">{cleanFromEmail}</span> with <strong>Auto-Send HTML</strong>, or click <strong>Open in Gmail</strong> and press <strong>Cmd+A</strong> then <strong>Cmd+V</strong> to paste the visual design.
                 </>
               ) : sendResult.ok ? (
                 <>Sent HTML email to {sendResult.sent} AIMF delegate{sendResult.sent === 1 ? '' : 's'} for free from {cleanFromEmail}.</>
@@ -2298,8 +2383,9 @@ function AimfEmailModal({ recipients, onClose }) {
             <button
               type="button"
               onClick={openInGmail}
-              className="btn-primary h-10 px-4 text-xs sm:text-sm font-semibold"
-              title={`Open Gmail Compose as ${cleanFromEmail} with HTML template copied`}
+              disabled={!selected.length}
+              className={`${mailerUrl.trim() ? 'btn-secondary' : 'btn-primary'} h-10 px-4 text-xs sm:text-sm font-semibold disabled:opacity-50`}
+              title={`Open Gmail Compose as ${cleanFromEmail} with plain-text message pre-filled and HTML banner copied to clipboard`}
             >
               <Mail className="w-4 h-4" strokeWidth={1.5} /> Open in Gmail ({selected.length})
             </button>
@@ -2311,12 +2397,12 @@ function AimfEmailModal({ recipients, onClose }) {
               <button
                 type="button"
                 onClick={handleSend}
-                disabled={!selected.length || sending || !mailerUrl.trim()}
-                className="btn-secondary h-10 px-4 text-xs sm:text-sm font-medium disabled:opacity-50"
-                title={mailerUrl.trim() ? `Auto-send HTML via ${cleanFromEmail}` : 'Paste your Google Apps Script URL above to enable 1-click auto-send'}
+                disabled={!selected.length || sending}
+                className={`${mailerUrl.trim() ? 'btn-primary font-semibold' : 'btn-secondary font-medium'} h-10 px-4 text-xs sm:text-sm disabled:opacity-50`}
+                title={mailerUrl.trim() ? `Auto-send HTML banner via ${cleanFromEmail}` : 'Requires your Google Apps Script Web App URL above — click to view 2-min setup'}
               >
                 <Send className="w-4 h-4" strokeWidth={1.5} />
-                {sending ? 'Sending…' : `Auto-Send (${selected.length})`}
+                {sending ? 'Sending…' : `Auto-Send HTML (${selected.length})`}
               </button>
             </div>
           </div>

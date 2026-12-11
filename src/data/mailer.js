@@ -89,11 +89,7 @@ export async function copyRichEmailHtml(html, text = '') {
       ]);
       return true;
     }
-    if (navigator?.clipboard?.writeText) {
-      await navigator.clipboard.writeText(html);
-      return true;
-    }
-  } catch { /* clipboard blocked */ }
+  } catch { /* clipboard blocked or rich HTML unsupported */ }
   return false;
 }
 

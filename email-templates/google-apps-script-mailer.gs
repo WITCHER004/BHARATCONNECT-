@@ -75,8 +75,14 @@ function doPost(e) {
       name: fromName,
       replyTo: replyTo,
     };
-    if (fromEmail && aliases.indexOf(fromEmail) !== -1) {
-      mailOptions.from = fromEmail;
+    if (fromEmail) {
+      var targetFrom = fromEmail.toLowerCase();
+      for (var a = 0; a < aliases.length; a++) {
+        if (String(aliases[a] || '').trim().toLowerCase() === targetFrom) {
+          mailOptions.from = String(aliases[a]).trim();
+          break;
+        }
+      }
     }
 
     var sent = 0;
