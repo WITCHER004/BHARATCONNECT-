@@ -145,7 +145,7 @@ SECRETARIAT & ACCREDITATION:
 
         {/* Bottom row */}
         <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <p className="ref-line">© 2026 Bharat Connect</p>
+          <p className="ref-line">BHARAT CONNECT BY BHARAT MAHOTSAV FESTIVALS LLP</p>
           <div className="flex items-center gap-6 text-sm text-fg-3">
             <span className="hover:text-fg-2 transition-colors duration-150 cursor-pointer">Protocol rules</span>
             <span className="hover:text-fg-2 transition-colors duration-150 cursor-pointer">Visa clearance</span>
