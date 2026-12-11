@@ -193,3 +193,174 @@ test('announcements: public reads published only, admins manage AIMF/DPIIT/Start
   await assertFails(getDoc(doc(asNobody(), 'announcements/BC-ANN-DRAFT')));
   await assertSucceeds(getDocs(collection(asAdmin(), 'announcements')));
 });
+
+test('pitchForms: public reads published only, admins manage AIMF/DPIIT/Startups forms', async () => {
+  const form = {
+    id: 'BC-PF-1',
+    title: 'Grand Finale Pitch Deck Submission',
+    description: 'Upload your investor pitch presentation for the Bilateral Deal Room.',
+    portals: ['aimf', 'dpiit', 'startups'],
+    acceptedFormats: ['.pdf', '.ppt', '.pptx'],
+    maxFileSizeMb: 10,
+    deadline: '15 Dec 2026',
+    promptLabel: 'One-line traction & raise summary',
+    requirePrompt: true,
+    allowExternalUrl: true,
+    published: true,
+    archived: false,
+    createdBy: 'boss@example.com',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchForms/BC-PF-1'), form));
+  await assertFails(setDoc(doc(asAdmin(), 'pitchForms/BC-PF-BAD1'), { ...form, portals: ['invalid-portal'] }));
+  await assertFails(setDoc(doc(asAdmin(), 'pitchForms/BC-PF-BAD2'), { ...form, maxFileSizeMb: 25 }));
+  await assertFails(setDoc(doc(asAdmin(), 'pitchForms/BC-PF-BAD3'), { ...form, acceptedFormats: [] }));
+  await assertFails(setDoc(doc(asAdmin(), 'pitchForms/BC-PF-BAD4'), { ...form, extraField: 'nope' }));
+  await assertSucceeds(setDoc(doc(asAdmin(), 'pitchForms/BC-PF-1'), form));
+
+  await assertSucceeds(setDoc(doc(asAdmin(), 'pitchForms/BC-PF-DRAFT'), {
+    ...form,
+    id: 'BC-PF-DRAFT',
+    published: false,
+  }));
+
+  await assertSucceeds(getDocs(query(collection(asNobody(), 'pitchForms'), where('published', '==', true))));
+  await assertFails(getDoc(doc(asNobody(), 'pitchForms/BC-PF-DRAFT')));
+  await assertSucceeds(getDocs(collection(asAdmin(), 'pitchForms')));
+
+  // Admin update must preserve createdAt and set updatedAt to serverTimestamp
+  await assertFails(updateDoc(doc(asAdmin(), 'pitchForms/BC-PF-1'), {
+    title: 'Updated Title',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(asAdmin(), 'pitchForms/BC-PF-1'), {
+    title: 'Updated Grand Finale Pitch Deck',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(asUser('alice'), 'pitchForms/BC-PF-1'), {
+    title: 'Hijacked',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(deleteDoc(doc(asUser('alice'), 'pitchForms/BC-PF-1')));
+  await assertSucceeds(deleteDoc(doc(asAdmin(), 'pitchForms/BC-PF-DRAFT')));
+});
+
+test('pitchSubmissions: founders submit own decks, read own records, only admins review/update', async () => {
+  const baseSub = {
+    id: 'SUB-001',
+    formId: 'BC-PF-1',
+    formTitle: 'Grand Finale Pitch Deck Submission',
+    portal: 'startups',
+    uid: 'alice',
+    name: 'Alice Rao',
+    email: 'alice@example.com',
+    accountEmail: 'alice@example.com',
+    phone: '+91 9876543210',
+    organisation: 'Example Tech Pvt Ltd',
+    regId: 'BMF.BC-SEO-00001',
+    fileName: 'alice-deck.pdf',
+    fileExt: '.pdf',
+    mimeType: 'application/pdf',
+    fileSize: 2048000,
+    chunkCount: 3,
+    externalUrl: '',
+    summary: 'Cross-border clean-tech platform.',
+    status: 'submitted',
+    submittedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  // Unauthenticated, spoofing, invalid status, bad URL, oversized, or missing payload are denied
+  await assertFails(setDoc(doc(asNobody(), 'pitchSubmissions/SUB-001'), baseSub));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001'), { ...baseSub, uid: 'bob' }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001'), { ...baseSub, id: 'SUB-OTHER' }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001'), { ...baseSub, status: 'approved' }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001'), { ...baseSub, portal: 'other' }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001'), { ...baseSub, fileSize: 20000000 }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001'), { ...baseSub, chunkCount: 41 }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001'), { ...baseSub, chunkCount: 0, externalUrl: '' }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001'), { ...baseSub, chunkCount: 0, externalUrl: 'javascript:alert(1)' }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001'), { ...baseSub, extraField: 'bad' }));
+
+  // Valid chunked submission succeeds
+  await assertSucceeds(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001'), baseSub));
+
+  // Valid external-URL-only submission (with chunkCount omitted) succeeds
+  await assertSucceeds(setDoc(doc(asUser('bob'), 'pitchSubmissions/SUB-002'), {
+    id: 'SUB-002',
+    formId: 'BC-PF-1',
+    portal: 'aimf',
+    uid: 'bob',
+    name: 'Bob Nair',
+    email: 'bob@example.com',
+    externalUrl: 'https://drive.google.com/file/d/123/view',
+    status: 'submitted',
+    submittedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  // Read isolation: owner reads own, cannot read others; admin reads all
+  await assertSucceeds(getDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001')));
+  await assertFails(getDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-002')));
+  await assertSucceeds(getDocs(query(collection(asUser('alice'), 'pitchSubmissions'), where('uid', '==', 'alice'))));
+  await assertFails(getDocs(collection(asUser('alice'), 'pitchSubmissions')));
+  await assertSucceeds(getDocs(collection(asAdmin(), 'pitchSubmissions')));
+
+  // Updates: only admin can update, and only review fields can change
+  await assertFails(updateDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001'), {
+    status: 'approved',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(asAdmin(), 'pitchSubmissions/SUB-001'), {
+    status: 'approved',
+    email: 'tampered@example.com',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(asAdmin(), 'pitchSubmissions/SUB-001'), {
+    status: 'invalid-status',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(asAdmin(), 'pitchSubmissions/SUB-001'), {
+    status: 'shortlisted',
+    adminNote: 'Strong traction metrics; scheduled for jury review.',
+    decidedBy: 'boss@example.com',
+    decidedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  // Delete: only admin
+  await assertFails(deleteDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001')));
+  await assertSucceeds(deleteDoc(doc(asAdmin(), 'pitchSubmissions/SUB-002')));
+});
+
+test('pitchSubmissions chunks: owner creates & reads own chunks, immutable after create, admin reads & deletes', async () => {
+  const chunk = {
+    uid: 'alice',
+    submissionId: 'SUB-001',
+    index: 0,
+    data: 'JVBERi0xLjQKJcOkw7zDtsOfCjIgMCBvYmoK',
+  };
+
+  await assertFails(setDoc(doc(asNobody(), 'pitchSubmissions/SUB-001/chunks/0'), chunk));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001/chunks/0'), { ...chunk, uid: 'bob' }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001/chunks/0'), { ...chunk, submissionId: 'SUB-999' }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001/chunks/0'), { ...chunk, index: -1 }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001/chunks/0'), { ...chunk, index: 40 }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001/chunks/0'), { ...chunk, data: '' }));
+  await assertFails(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001/chunks/0'), { ...chunk, extra: true }));
+
+  await assertSucceeds(setDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001/chunks/0'), chunk));
+
+  await assertSucceeds(getDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001/chunks/0')));
+  await assertFails(getDoc(doc(asUser('bob'), 'pitchSubmissions/SUB-001/chunks/0')));
+  await assertSucceeds(getDoc(doc(asAdmin(), 'pitchSubmissions/SUB-001/chunks/0')));
+
+  // Chunks are immutable; only admins can delete
+  await assertFails(updateDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001/chunks/0'), { data: 'dGFtcGVyZWQ=' }));
+  await assertFails(updateDoc(doc(asAdmin(), 'pitchSubmissions/SUB-001/chunks/0'), { data: 'dGFtcGVyZWQ=' }));
+  await assertFails(deleteDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001/chunks/0')));
+  await assertSucceeds(deleteDoc(doc(asAdmin(), 'pitchSubmissions/SUB-001/chunks/0')));
+});

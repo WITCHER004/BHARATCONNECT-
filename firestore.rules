@@ -12,6 +12,8 @@ rules_version = '2';
     logins/{autoId}         sign-in / sign-up / sign-out log shown in the admin panel
     startupDirectory/{ref}  public card of each APPROVED startup (the Startups page)
     announcements/{id}      portal & main-site announcements published by admins for AIMF, DPIIT, and Startups
+    pitchForms/{formId}     pitch presentation forms pushed by admins to AIMF, DPIIT, and Startups portals
+    pitchSubmissions/{id}   founder pitch deck submissions & admin review status, with base64 file chunks in `chunks/{chunkId}`
     admins/{email}          who may open the admin panel; added by hand in the Firebase console,
                             one document per admin, named with their email in lower case
 
@@ -27,6 +29,9 @@ rules_version = '2';
       record are written together, and the counter can only go up by one).
     - Nobody can edit or delete a submission after sending it, except an admin.
     - The startup directory is public but holds only public fields, and only admins write it.
+    - Pitch presentation forms are created/updated/deleted only by admins; published forms are readable by portals.
+    - Pitch deck submissions are created only by signed-in founders as themselves with status "submitted",
+      readable only by the owner or admins, and updated/deleted only by admins.
 
   Not covered by rules: spam and flooding. Turn on Firebase App Check for Firestore before launch.
 */
@@ -276,6 +281,122 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time;
       allow delete: if isAdmin();
+    }
+
+    // ── Pitch presentation forms (AIMF, DPIIT, Startups) ─
+
+    function validPitchForm(d) {
+      return d.keys().hasOnly([
+          'id', 'title', 'description', 'portals', 'acceptedFormats', 'maxFileSizeMb',
+          'deadline', 'promptLabel', 'requirePrompt', 'allowExternalUrl',
+          'published', 'archived', 'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && filled(d.title, 240)
+        && optStr(d, 'id', 80)
+        && optStr(d, 'description', 3000)
+        && d.portals is list
+        && d.portals.size() >= 1
+        && d.portals.size() <= 3
+        && d.portals.hasOnly(['aimf', 'dpiit', 'startups'])
+        && d.acceptedFormats is list
+        && d.acceptedFormats.size() >= 1
+        && d.acceptedFormats.size() <= 8
+        && d.maxFileSizeMb is number
+        && d.maxFileSizeMb >= 1
+        && d.maxFileSizeMb <= 10
+        && optStr(d, 'deadline', 120)
+        && optStr(d, 'promptLabel', 240)
+        && optBool(d, 'requirePrompt')
+        && optBool(d, 'allowExternalUrl')
+        && d.published is bool
+        && optBool(d, 'archived')
+        && optStr(d, 'createdBy', 254);
+    }
+
+    match /pitchForms/{formId} {
+      // Portal visitors read published pitch forms; admins read all (including paused/drafts)
+      allow read: if isAdmin() || resource.data.published == true;
+      allow create: if isAdmin()
+        && validPitchForm(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && validPitchForm(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // ── Pitch deck submissions & chunked file storage ───
+
+    function validNewPitchSubmission(submissionId, d) {
+      return d.keys().hasOnly([
+          'id', 'formId', 'formTitle', 'portal', 'uid', 'name', 'email', 'accountEmail',
+          'phone', 'organisation', 'regId', 'fileName', 'fileExt', 'mimeType', 'fileSize',
+          'chunkCount', 'externalUrl', 'summary', 'status', 'submittedAt', 'updatedAt'
+        ])
+        && d.id == submissionId
+        && filled(d.id, 80)
+        && filled(d.formId, 80)
+        && optStr(d, 'formTitle', 240)
+        && d.portal in ['aimf', 'dpiit', 'startups']
+        && d.uid == request.auth.uid
+        && d.status == 'submitted'
+        && d.submittedAt == request.time
+        && d.updatedAt == request.time
+        && filled(d.name, 120)
+        && isEmail(d.email)
+        && optStr(d, 'accountEmail', 254)
+        && optStr(d, 'phone', 40)
+        && optStr(d, 'organisation', 200)
+        && optStr(d, 'regId', 60)
+        && optStr(d, 'fileName', 260)
+        && optStr(d, 'fileExt', 16)
+        && optStr(d, 'mimeType', 180)
+        && (!('fileSize' in d) || (d.fileSize is number && d.fileSize >= 0 && d.fileSize <= 10485760))
+        && (!('chunkCount' in d) || (d.chunkCount is int && d.chunkCount >= 0 && d.chunkCount <= 40))
+        && (!('externalUrl' in d) || d.externalUrl == ''
+            || (str(d.externalUrl, 500) && d.externalUrl.matches('^https?://.+')))
+        && optStr(d, 'summary', 3000)
+        && (('chunkCount' in d && d.chunkCount is int && d.chunkCount > 0)
+            || ('externalUrl' in d && d.externalUrl is string && d.externalUrl.size() > 0));
+    }
+
+    function validPitchSubmissionUpdate(d) {
+      return d.diff(resource.data).affectedKeys().hasOnly(['status', 'adminNote', 'decidedAt', 'decidedBy', 'updatedAt'])
+        && d.status in ['submitted', 'under-review', 'shortlisted', 'approved', 'revision-requested']
+        && optStr(d, 'adminNote', 2000)
+        && optStr(d, 'decidedBy', 254)
+        && d.updatedAt == request.time
+        && (!('decidedAt' in d) || d.decidedAt == request.time);
+    }
+
+    match /pitchSubmissions/{submissionId} {
+      // Admins read all pitch submissions; signed-in founders read only their own (by UID or linked email)
+      allow read: if isAdmin() || (signedIn() && (
+        resource.data.uid == request.auth.uid
+        || (request.auth.token.email != null && resource.data.accountEmail == request.auth.token.email)
+        || (request.auth.token.email != null && resource.data.email == request.auth.token.email)
+      ));
+      allow create: if signedIn() && validNewPitchSubmission(submissionId, request.resource.data);
+      allow update: if isAdmin() && validPitchSubmissionUpdate(request.resource.data);
+      allow delete: if isAdmin();
+
+      // Base64-encoded pitch deck file chunks (immutable after creation, max 40 chunks x 800,000 chars)
+      match /chunks/{chunkId} {
+        allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid', 'submissionId', 'index', 'data'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.submissionId == submissionId
+          && request.resource.data.index is int
+          && request.resource.data.index >= 0
+          && request.resource.data.index < 40
+          && request.resource.data.data is string
+          && request.resource.data.data.size() > 0
+          && request.resource.data.data.size() <= 800000;
+        allow delete: if isAdmin();
+      }
     }
 
     // ── Terms & Conditions consent log ──────────────────

@@ -49,7 +49,7 @@ function makeEmptyForm(defaultPortal = 'all') {
 function formFromItem(item) {
   const actionMode = item.actionUrl
     ? 'url'
-    : item.actionTab === 'apply' || item.actionTab === 'events'
+    : ['apply', 'events', 'pitch'].includes(item.actionTab)
     ? item.actionTab
     : 'none';
 
@@ -562,6 +562,7 @@ export default function AnnouncementsDesk({ announcements = [] }) {
                 <option value="none">No action button</option>
                 <option value="apply">Open &ldquo;Apply For Events&rdquo; tab</option>
                 <option value="events">Open &ldquo;Upcoming Events&rdquo; tab</option>
+                <option value="pitch">Open &ldquo;Pitch Presentation&rdquo; tab</option>
                 <option value="url">External link (URL)</option>
               </select>
             </div>
@@ -576,7 +577,15 @@ export default function AnnouncementsDesk({ announcements = [] }) {
                   type="text"
                   value={form.actionText}
                   onChange={(e) => setForm({ ...form, actionText: e.target.value })}
-                  placeholder={form.actionMode === 'apply' ? 'Apply Now' : form.actionMode === 'events' ? 'View Schedule' : 'Read More'}
+                  placeholder={
+                    form.actionMode === 'apply'
+                      ? 'Apply Now'
+                      : form.actionMode === 'events'
+                      ? 'View Schedule'
+                      : form.actionMode === 'pitch'
+                      ? 'Submit Pitch Deck'
+                      : 'Read More'
+                  }
                   maxLength={100}
                   className="w-full h-10 px-3 rounded-xl bg-surface-1 border border-line text-xs text-fg placeholder:text-fg-3 focus:outline-none focus:border-gold-foil"
                 />

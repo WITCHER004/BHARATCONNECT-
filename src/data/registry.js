@@ -7,6 +7,8 @@
     logins/{autoId}        sign-in / sign-up / sign-out log
     startupDirectory/{ref} public card of each approved startup (written when an admin approves)
     announcements/{id}     portal & main-site announcements (AIMF, DPIIT, Startups)
+    pitchForms/{id}        admin-pushed pitch presentation forms for AIMF, DPIIT, and Startups
+    pitchSubmissions/{id}  participant pitch deck submissions (binary file stored in chunks subcollection)
     counters/{code}        last reference number per type, so BMF.BC-XXX-00001 … is unique site-wide
 
   The site calls submitRegistration / submitQuery / recordLogin. The admin panel calls
@@ -14,7 +16,7 @@
 */
 import {
   collection, doc, onSnapshot, query, where, runTransaction, serverTimestamp, updateDoc, setDoc, deleteDoc, addDoc,
-  getDoc, getDocs,
+  getDoc, getDocs, writeBatch,
 } from 'firebase/firestore';
 import { db, auth, ensureSignedIn } from '../firebase';
 import { sendEmail } from './mailer';
@@ -25,6 +27,20 @@ import {
   mergePortalAnnouncements,
   normalizeAnnouncementRecord,
 } from './announcements';
+import {
+  CHUNK_BASE64_CHAR_SIZE,
+  DEFAULT_MAX_FILE_SIZE_MB,
+  HARD_MAX_FILE_SIZE_MB,
+  base64ToBlob,
+  fileToBase64,
+  filterPitchForms,
+  getFileExtension,
+  normalizeAcceptedFormats,
+  normalizePitchFormRecord,
+  normalizePitchSubmissionRecord,
+  splitBase64IntoChunks,
+  validatePitchFile,
+} from './pitchDecks';
 
 /* ── Registration types ─────────────────────────────── */
 
@@ -604,7 +620,15 @@ function toRecord(d, coll) {
 }
 
 // Live copies of the collections, kept while the admin panel is subscribed
-const cache = { registrations: [], queries: [], logins: [], consents: [], announcements: [] };
+const cache = {
+  registrations: [],
+  queries: [],
+  logins: [],
+  consents: [],
+  announcements: [],
+  pitchForms: [],
+  pitchSubmissions: [],
+};
 const listeners = new Set();
 let unsubs = [];
 let lastError = null;
@@ -617,6 +641,29 @@ function toAnnouncementRecord(d) {
     id: data.id || d.id,
     createdAt: iso(data.createdAt) || iso(data.updatedAt) || new Date().toISOString(),
     updatedAt: iso(data.updatedAt) || iso(data.createdAt) || new Date().toISOString(),
+    source: 'live',
+  });
+}
+
+function toPitchFormRecord(d) {
+  const data = d.data();
+  return normalizePitchFormRecord({
+    ...data,
+    id: data.id || d.id,
+    createdAt: iso(data.createdAt) || iso(data.updatedAt) || new Date().toISOString(),
+    updatedAt: iso(data.updatedAt) || iso(data.createdAt) || new Date().toISOString(),
+    source: 'live',
+  });
+}
+
+function toPitchSubmissionRecord(d) {
+  const data = d.data();
+  return normalizePitchSubmissionRecord({
+    ...data,
+    id: data.id || d.id,
+    submittedAt: iso(data.submittedAt) || iso(data.updatedAt) || new Date().toISOString(),
+    updatedAt: iso(data.updatedAt) || iso(data.submittedAt) || new Date().toISOString(),
+    decidedAt: iso(data.decidedAt) || '',
     source: 'live',
   });
 }
@@ -645,6 +692,14 @@ function startListening() {
     }, () => {}),
     onSnapshot(collection(db, 'announcements'), (s) => {
       cache.announcements = s.docs.map(toAnnouncementRecord).filter(Boolean);
+      notify();
+    }, () => {}),
+    onSnapshot(collection(db, 'pitchForms'), (s) => {
+      cache.pitchForms = s.docs.map(toPitchFormRecord).filter(Boolean);
+      notify();
+    }, () => {}),
+    onSnapshot(collection(db, 'pitchSubmissions'), (s) => {
+      cache.pitchSubmissions = s.docs.map(toPitchSubmissionRecord).filter(Boolean);
       notify();
     }, () => {}),
   ];
@@ -1022,6 +1077,467 @@ export async function deleteAnnouncement(item) {
     dispatchAnnouncementsChange();
     return { synced: false, error: err?.code || err?.message || 'sync-failed' };
   }
+}
+
+/* ── Pitch Presentation Forms & Submissions (AIMF, DPIIT, Startups) ── */
+
+const LOCAL_PITCH_FORMS_KEY = 'babc_pitch_forms';
+const LOCAL_DELETED_PITCH_FORMS_KEY = 'babc_deleted_pitch_forms';
+const LOCAL_PITCH_SUBS_KEY = 'babc_pitch_submissions';
+
+function readJsonArray(key, normalizer) {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const list = JSON.parse(localStorage.getItem(key) || '[]');
+    if (!Array.isArray(list)) return [];
+    return normalizer ? list.map(normalizer).filter(Boolean) : list;
+  } catch {
+    return [];
+  }
+}
+
+function writeJsonArray(key, list) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch { /* storage unavailable or quota exceeded */ }
+}
+
+function dispatchPitchChange(name) {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(name));
+  }
+}
+
+function mergeByIdNewest(liveDocs = [], localDocs = [], deletedIds = []) {
+  const deletedSet = new Set(deletedIds || []);
+  const map = new Map();
+  (liveDocs || []).forEach((item) => {
+    if (item?.id && !deletedSet.has(item.id)) map.set(item.id, item);
+  });
+  (localDocs || []).forEach((item) => {
+    if (!item?.id || deletedSet.has(item.id)) return;
+    const prev = map.get(item.id);
+    if (!prev || new Date(item.updatedAt || 0).getTime() >= new Date(prev.updatedAt || 0).getTime()) {
+      map.set(item.id, item);
+    }
+  });
+  return Array.from(map.values());
+}
+
+export function listPitchForms({ portal = 'all', includePaused = true, includeArchived = false } = {}) {
+  const combined = mergeByIdNewest(
+    cache.pitchForms,
+    readJsonArray(LOCAL_PITCH_FORMS_KEY, normalizePitchFormRecord),
+    readJsonArray(LOCAL_DELETED_PITCH_FORMS_KEY),
+  );
+  return filterPitchForms(combined, { portal, includePaused, includeArchived });
+}
+
+export function listPitchSubmissions({ portal = 'all', formId = 'all' } = {}) {
+  const combined = mergeByIdNewest(
+    cache.pitchSubmissions,
+    readJsonArray(LOCAL_PITCH_SUBS_KEY, normalizePitchSubmissionRecord),
+  );
+  return combined
+    .filter((s) => (portal === 'all' || s.portal === portal) && (formId === 'all' || s.formId === formId))
+    .sort((a, b) => new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime());
+}
+
+export function watchPitchForms(options, cb) {
+  const opts = typeof options === 'string' ? { portal: options } : (options || {});
+  let latestFirestore = [];
+
+  const emit = () => {
+    const combined = mergeByIdNewest(
+      latestFirestore,
+      readJsonArray(LOCAL_PITCH_FORMS_KEY, normalizePitchFormRecord),
+      readJsonArray(LOCAL_DELETED_PITCH_FORMS_KEY),
+    );
+    cb(filterPitchForms(combined, opts));
+  };
+
+  if (typeof window === 'undefined') {
+    emit();
+    return () => {};
+  }
+
+  emit();
+  const q = query(collection(db, 'pitchForms'), where('published', '==', true));
+  const unsubSnap = onSnapshot(
+    q,
+    (snap) => {
+      latestFirestore = snap.docs.map(toPitchFormRecord).filter(Boolean);
+      emit();
+    },
+    () => emit(),
+  );
+
+  const onChange = () => emit();
+  window.addEventListener('babc-pitch-forms-change', onChange);
+  window.addEventListener('storage', onChange);
+
+  return () => {
+    unsubSnap();
+    window.removeEventListener('babc-pitch-forms-change', onChange);
+    window.removeEventListener('storage', onChange);
+  };
+}
+
+export function watchMyPitchSubmissions(user, cb) {
+  if (!user || (!user.uid && !user.email)) {
+    cb([]);
+    return () => {};
+  }
+
+  const map = new Map();
+  const emit = () => {
+    const localOwn = readJsonArray(LOCAL_PITCH_SUBS_KEY, normalizePitchSubmissionRecord).filter((s) =>
+      (user.uid && s.uid === user.uid)
+      || (user.email && (s.accountEmail === user.email || s.email === user.email)),
+    );
+    const list = mergeByIdNewest(Array.from(map.values()), localOwn)
+      .sort((a, b) => new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime());
+    cb(list);
+  };
+
+  if (typeof window === 'undefined') {
+    cb([]);
+    return () => {};
+  }
+
+  emit();
+  const unsubsOwn = [];
+  if (user.uid) {
+    unsubsOwn.push(
+      onSnapshot(
+        query(collection(db, 'pitchSubmissions'), where('uid', '==', user.uid)),
+        (snap) => {
+          snap.docs.forEach((d) => map.set(d.id, toPitchSubmissionRecord(d)));
+          emit();
+        },
+        () => emit(),
+      ),
+    );
+  }
+  if (user.email) {
+    unsubsOwn.push(
+      onSnapshot(
+        query(collection(db, 'pitchSubmissions'), where('accountEmail', '==', user.email)),
+        (snap) => {
+          snap.docs.forEach((d) => map.set(d.id, toPitchSubmissionRecord(d)));
+          emit();
+        },
+        () => emit(),
+      ),
+    );
+  }
+
+  const onChange = () => emit();
+  window.addEventListener('babc-pitch-submissions-change', onChange);
+  window.addEventListener('storage', onChange);
+
+  return () => {
+    unsubsOwn.forEach((u) => u());
+    window.removeEventListener('babc-pitch-submissions-change', onChange);
+    window.removeEventListener('storage', onChange);
+  };
+}
+
+export async function savePitchForm(input) {
+  const portals = Array.isArray(input.portals)
+    ? [...new Set(input.portals.filter((p) => ['aimf', 'dpiit', 'startups'].includes(p)))]
+    : [];
+  if (!portals.length) {
+    throw new Error('Select at least one portal (AIMF, DPIIT, or Startups).');
+  }
+  const title = String(input.title || '').trim().slice(0, 240);
+  if (!title) {
+    throw new Error('Pitch form title is required.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const id = input.id || `BC-PITCH-${Date.now().toString(36).toUpperCase()}`;
+  const baseFields = {
+    id,
+    title,
+    description: String(input.description || '').trim().slice(0, 3000),
+    portals,
+    acceptedFormats: normalizeAcceptedFormats(input.acceptedFormats),
+    maxFileSizeMb: Math.min(Math.max(Number(input.maxFileSizeMb) || DEFAULT_MAX_FILE_SIZE_MB, 1), HARD_MAX_FILE_SIZE_MB),
+    deadline: String(input.deadline || '').trim().slice(0, 120),
+    promptLabel: String(input.promptLabel || '').trim().slice(0, 240),
+    requirePrompt: !!input.requirePrompt,
+    allowExternalUrl: input.allowExternalUrl !== undefined ? !!input.allowExternalUrl : true,
+    published: input.published !== undefined ? !!input.published : true,
+    archived: !!input.archived,
+    createdBy: String(auth.currentUser?.email || input.createdBy || 'admin').slice(0, 254),
+  };
+
+  const localNorm = normalizePitchFormRecord({
+    ...baseFields,
+    createdAt: input.createdAt || nowIso,
+    updatedAt: nowIso,
+    source: 'live',
+  });
+  const idx = cache.pitchForms.findIndex((f) => f.id === id);
+  if (idx >= 0) cache.pitchForms[idx] = localNorm;
+  else cache.pitchForms.unshift(localNorm);
+  writeJsonArray(
+    LOCAL_DELETED_PITCH_FORMS_KEY,
+    readJsonArray(LOCAL_DELETED_PITCH_FORMS_KEY).filter((x) => x !== id),
+  );
+  notify();
+
+  try {
+    const ref = doc(db, 'pitchForms', id);
+    const existing = await getDoc(ref).catch(() => null);
+    if (existing?.exists()) {
+      await updateDoc(ref, { ...baseFields, updatedAt: serverTimestamp() });
+    } else {
+      await setDoc(ref, { ...baseFields, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    }
+    writeJsonArray(
+      LOCAL_PITCH_FORMS_KEY,
+      readJsonArray(LOCAL_PITCH_FORMS_KEY).filter((f) => f.id !== id),
+    );
+    dispatchPitchChange('babc-pitch-forms-change');
+    return { id, synced: true };
+  } catch (err) {
+    const localList = readJsonArray(LOCAL_PITCH_FORMS_KEY, normalizePitchFormRecord).filter((f) => f.id !== id);
+    localList.unshift({ ...localNorm, source: 'local' });
+    writeJsonArray(LOCAL_PITCH_FORMS_KEY, localList);
+    dispatchPitchChange('babc-pitch-forms-change');
+    notify();
+    return { id, synced: false, error: err?.code || err?.message || 'sync-failed' };
+  }
+}
+
+export async function togglePitchFormPublished(item) {
+  return savePitchForm({
+    ...item,
+    published: !item.published,
+    archived: false,
+  });
+}
+
+export async function deletePitchForm(item) {
+  if (!item?.id) return { synced: false };
+  cache.pitchForms = cache.pitchForms.filter((f) => f.id !== item.id);
+  writeJsonArray(
+    LOCAL_PITCH_FORMS_KEY,
+    readJsonArray(LOCAL_PITCH_FORMS_KEY).filter((f) => f.id !== item.id),
+  );
+  notify();
+
+  try {
+    await deleteDoc(doc(db, 'pitchForms', item.id));
+    writeJsonArray(
+      LOCAL_DELETED_PITCH_FORMS_KEY,
+      readJsonArray(LOCAL_DELETED_PITCH_FORMS_KEY).filter((x) => x !== item.id),
+    );
+    dispatchPitchChange('babc-pitch-forms-change');
+    return { synced: true };
+  } catch (err) {
+    writeJsonArray(LOCAL_DELETED_PITCH_FORMS_KEY, [...readJsonArray(LOCAL_DELETED_PITCH_FORMS_KEY), item.id]);
+    dispatchPitchChange('babc-pitch-forms-change');
+    return { synced: false, error: err?.code || err?.message || 'sync-failed' };
+  }
+}
+
+export async function submitPitchPresentation({
+  form,
+  portal,
+  registration,
+  file,
+  externalUrl = '',
+  summary = '',
+  onProgress,
+}) {
+  if (!form?.id) throw new Error('Pitch form reference is missing.');
+  const targetPortal = ['aimf', 'dpiit', 'startups'].includes(portal) ? portal : 'startups';
+  const cleanUrl = normalizeActionUrl(externalUrl);
+  const cleanSummary = String(summary || '').trim().slice(0, 3000);
+
+  if (form.requirePrompt && !cleanSummary) {
+    throw new Error(`Please complete: ${form.promptLabel || 'Presentation summary / notes'}.`);
+  }
+
+  let fileMeta = { fileName: '', fileExt: '', mimeType: '', fileSize: 0, chunkCount: 0 };
+  let chunks = [];
+
+  if (file) {
+    const check = validatePitchFile(file, form.acceptedFormats, form.maxFileSizeMb);
+    if (!check.ok) throw new Error(check.error);
+    onProgress?.(10);
+    const b64 = await fileToBase64(file);
+    chunks = splitBase64IntoChunks(b64, CHUNK_BASE64_CHAR_SIZE);
+    fileMeta = {
+      fileName: check.name.slice(0, 260),
+      fileExt: check.ext.slice(0, 16),
+      mimeType: String(file.type || 'application/octet-stream').slice(0, 180),
+      fileSize: check.sizeBytes,
+      chunkCount: chunks.length,
+    };
+    onProgress?.(30);
+  } else if (!form.allowExternalUrl || !cleanUrl) {
+    throw new Error(
+      form.allowExternalUrl
+        ? 'Please upload your pitch presentation file (.pdf, .ppt, .pptx) or enter a valid deck URL.'
+        : 'Please upload your pitch presentation file (.pdf, .ppt, .pptx).',
+    );
+  }
+
+  const user = await ensureSignedIn();
+  const subId = `BC-DECK-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const docPayload = {
+    id: subId,
+    formId: String(form.id).slice(0, 80),
+    formTitle: String(form.title || '').slice(0, 240),
+    portal: targetPortal,
+    uid: user.uid,
+    name: String(registration?.name || user.displayName || user.email?.split('@')[0] || 'Founder').slice(0, 120),
+    email: String(registration?.email || user.email || '').slice(0, 254),
+    accountEmail: String(user.email || registration?.email || '').slice(0, 254),
+    phone: String(registration?.phone || '').slice(0, 40),
+    organisation: String(registration?.organisation || registration?.profile?.brand || '').slice(0, 200),
+    regId: String(registration?.id || registration?.ref || '').slice(0, 60),
+    ...fileMeta,
+    externalUrl: cleanUrl,
+    summary: cleanSummary,
+    status: 'submitted',
+    submittedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  // Write file chunks in batches of <= 5 (~3.4 MB per batch, well under Firestore's 10 MiB batch cap)
+  if (chunks.length > 0) {
+    const batchGroupSize = 5;
+    for (let start = 0; start < chunks.length; start += batchGroupSize) {
+      const batch = writeBatch(db);
+      const end = Math.min(start + batchGroupSize, chunks.length);
+      for (let i = start; i < end; i += 1) {
+        const chunkRef = doc(db, 'pitchSubmissions', subId, 'chunks', String(i));
+        batch.set(chunkRef, {
+          uid: user.uid,
+          submissionId: subId,
+          index: i,
+          data: chunks[i],
+        });
+      }
+      await batch.commit();
+      onProgress?.(30 + Math.round((end / chunks.length) * 60));
+    }
+  }
+
+  await setDoc(doc(db, 'pitchSubmissions', subId), docPayload);
+  onProgress?.(100);
+
+  const nowIso = new Date().toISOString();
+  const norm = normalizePitchSubmissionRecord({
+    ...docPayload,
+    submittedAt: nowIso,
+    updatedAt: nowIso,
+    source: 'live',
+  });
+  cache.pitchSubmissions = [norm, ...cache.pitchSubmissions.filter((s) => s.id !== subId)];
+  const localSubs = readJsonArray(LOCAL_PITCH_SUBS_KEY, normalizePitchSubmissionRecord).filter((s) => s.id !== subId);
+  localSubs.unshift(norm);
+  writeJsonArray(LOCAL_PITCH_SUBS_KEY, localSubs.slice(0, 50));
+  dispatchPitchChange('babc-pitch-submissions-change');
+  notify();
+
+  return norm;
+}
+
+export async function fetchPitchSubmissionBlob(submission) {
+  if (!submission?.id) throw new Error('Submission record not found.');
+  if (!submission.chunkCount || submission.chunkCount <= 0) {
+    throw new Error('No uploaded file found on this submission.');
+  }
+
+  const snap = await getDocs(collection(db, 'pitchSubmissions', submission.id, 'chunks'));
+  const parts = snap.docs
+    .map((d) => d.data())
+    .sort((a, b) => (Number(a.index) || 0) - (Number(b.index) || 0));
+
+  if (!parts.length) {
+    throw new Error('Uploaded file chunks could not be loaded from Firestore.');
+  }
+
+  const fullBase64 = parts.map((p) => p.data || '').join('');
+  const fallbackMime = String(submission.fileExt || '').toLowerCase() === '.pdf'
+    ? 'application/pdf'
+    : 'application/octet-stream';
+  return base64ToBlob(fullBase64, submission.mimeType || fallbackMime);
+}
+
+export async function downloadPitchSubmissionFile(submission) {
+  if (!submission?.id) throw new Error('Submission record not found.');
+  if (!submission.chunkCount || submission.chunkCount <= 0) {
+    if (submission.externalUrl) {
+      window.open(normalizeActionUrl(submission.externalUrl), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    throw new Error('No uploaded file found on this submission.');
+  }
+
+  const blob = await fetchPitchSubmissionBlob(submission);
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = submission.fileName || `${submission.id}${submission.fileExt || '.pdf'}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+}
+
+export async function updatePitchSubmissionStatus(id, status, adminNote = '') {
+  if (!id) return;
+  const cleanNote = String(adminNote || '').trim().slice(0, 2000);
+  const adminId = String(auth.currentUser?.email || auth.currentUser?.uid || 'admin').slice(0, 254);
+
+  await updateDoc(doc(db, 'pitchSubmissions', id), {
+    status,
+    adminNote: cleanNote,
+    decidedBy: adminId,
+    decidedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  const nowIso = new Date().toISOString();
+  const existing = cache.pitchSubmissions.find((s) => s.id === id);
+  if (existing) {
+    existing.status = status;
+    existing.adminNote = cleanNote;
+    existing.decidedBy = adminId;
+    existing.decidedAt = nowIso;
+    existing.updatedAt = nowIso;
+  }
+  dispatchPitchChange('babc-pitch-submissions-change');
+  notify();
+}
+
+export async function deletePitchSubmission(submission) {
+  if (!submission?.id) return;
+  const snap = await getDocs(collection(db, 'pitchSubmissions', submission.id, 'chunks')).catch(() => null);
+  if (snap && !snap.empty) {
+    const batch = writeBatch(db);
+    snap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+  await deleteDoc(doc(db, 'pitchSubmissions', submission.id));
+  cache.pitchSubmissions = cache.pitchSubmissions.filter((s) => s.id !== submission.id);
+  writeJsonArray(
+    LOCAL_PITCH_SUBS_KEY,
+    readJsonArray(LOCAL_PITCH_SUBS_KEY, normalizePitchSubmissionRecord).filter((s) => s.id !== submission.id),
+  );
+  dispatchPitchChange('babc-pitch-submissions-change');
+  notify();
 }
 
 /* Toggle flag for review across any record (registration, user, or query) */

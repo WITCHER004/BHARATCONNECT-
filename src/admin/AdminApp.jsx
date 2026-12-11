@@ -3,7 +3,7 @@ import {
   LayoutDashboard, ClipboardCheck, Users, LogIn, Search, ExternalLink, Lock, Unlock, Check, X,
   Download, ArrowUpRight, Undo2, Database, LogOut, Activity, Menu, BellRing, Megaphone,
   HelpCircle, MessageSquare, Flag, Copy, AlertCircle, Mail, Phone, Building2, UserCheck, CheckCircle2,
-  ShieldCheck, FileText, Trash2, Sparkles, Clock, Eye, EyeOff, Send, Code, Rocket,
+  ShieldCheck, FileText, Trash2, Sparkles, Clock, Eye, EyeOff, Send, Code, Rocket, Presentation, FileCheck2,
 } from 'lucide-react';
 import { currentEvent } from '../data/events';
 import { aimfDelegateEmail, AIMF_EMAIL_TEMPLATE_HTML } from '../data/emails';
@@ -16,10 +16,13 @@ import { auth } from '../firebase';
 import AuthForm from '../auth/AuthForm';
 import {
   listRegistrations, listRegisteredUsers, listQueries, listTermsConsents, listLogins, listAnnouncements,
+  listPitchForms, listPitchSubmissions,
   decide, toggleFlag, updateQueryStatus, deleteRecord,
   subscribe, loadError, isAdminAccount, TYPES, TYPE_ORDER, STATUS,
 } from '../data/registry';
 import AnnouncementsDesk from './AnnouncementsDesk';
+import PitchDecksDesk from './PitchDecksDesk';
+import PitchReviewsDesk from './PitchReviewsDesk';
 import {
   Counter, StatusBadge, TypeTag, Legend, DailyBars, Donut, StatusSplit, RankBars, Sparkline,
   timeAgo, lastNDays, sameDay, QUERY_STATUS
@@ -39,6 +42,8 @@ const VIEWS = [
   { id: 'aimf', label: 'AIMF Registrations', icon: Sparkles },
   { id: 'dpiit', label: 'DPIIT Registrations', icon: Building2 },
   { id: 'announcements', label: 'Announcements', icon: Megaphone },
+  { id: 'pitch', label: 'Push Pitch Forms', icon: Presentation },
+  { id: 'pitch-reviews', label: 'Review Pitch Decks', icon: FileCheck2 },
   { id: 'users', label: 'Registered Users', icon: Users },
   { id: 'queries', label: 'Query Desk', icon: HelpCircle },
   { id: 'terms', label: 'Terms & Conditions', icon: ShieldCheck },
@@ -56,6 +61,8 @@ function useRegistry(includeSamples, enabled) {
     consents: listTermsConsents({ includeSamples }),
     logins: listLogins({ includeSamples }),
     announcements: listAnnouncements({ includeDrafts: true, includeArchived: true }),
+    pitchForms: listPitchForms({ includePaused: true, includeArchived: true }),
+    pitchSubmissions: listPitchSubmissions(),
   }), [includeSamples]);
   const [data, setData] = useState(read);
   const [pulse, setPulse] = useState(0);
@@ -327,7 +334,19 @@ function AdminAppInner() {
   });
   const [menuOpen, setMenuOpen] = useState(false);
   const [selected, setSelected] = useState(null);
-  const { registrations, users = [], queries = [], consents = [], logins, announcements = [], pulse, error: dataError } = useRegistry(showSamples, unlocked);
+  const [pitchDeskPortal, setPitchDeskPortal] = useState('all');
+  const {
+    registrations,
+    users = [],
+    queries = [],
+    consents = [],
+    logins,
+    announcements = [],
+    pitchForms = [],
+    pitchSubmissions = [],
+    pulse,
+    error: dataError,
+  } = useRegistry(showSamples, unlocked);
 
   useEffect(() => {
     try { localStorage.setItem(SAMPLES_KEY, showSamples ? '1' : '0'); } catch { /* storage unavailable */ }
@@ -343,9 +362,26 @@ function AdminAppInner() {
   }, []);
 
   const go = (id) => {
+    if (id !== 'pitch' && id !== 'pitch-reviews') setPitchDeskPortal('all');
     setView(id);
     setMenuOpen(false);
     window.location.hash = id;
+    window.scrollTo({ top: 0 });
+  };
+
+  const openPitchDeskFor = (portalKey) => {
+    setPitchDeskPortal(portalKey || 'all');
+    setView('pitch');
+    setMenuOpen(false);
+    window.location.hash = 'pitch';
+    window.scrollTo({ top: 0 });
+  };
+
+  const openPitchReviewsFor = (portalKey) => {
+    setPitchDeskPortal(portalKey || 'all');
+    setView('pitch-reviews');
+    setMenuOpen(false);
+    window.location.hash = 'pitch-reviews';
     window.scrollTo({ top: 0 });
   };
 
@@ -372,6 +408,7 @@ function AdminAppInner() {
   const flaggedQueriesCount = (queries || []).filter((q) => q && q.flagged).length;
   const totalFlaggedCount = flaggedUsersCount + flaggedQueriesCount;
   const liveAnnouncementsCount = (announcements || []).filter((a) => a && a.published && !a.archived).length;
+  const livePitchFormsCount = (pitchForms || []).filter((f) => f && f.published && !f.archived).length;
 
   const liveCount = (registrations || []).filter((r) => r && r.source === 'live').length + (logins || []).filter((l) => l && l.source === 'live').length;
   const current = VIEWS.find((v) => v.id === view) || VIEWS[0];
@@ -431,6 +468,26 @@ function AdminAppInner() {
                 title={`${liveAnnouncementsCount} live portal announcements`}
               >
                 {liveAnnouncementsCount}
+              </span>
+            )}
+            {v.id === 'pitch' && (
+              <span
+                className={`ml-auto min-w-6 h-6 px-1.5 rounded-full text-xs font-semibold flex items-center justify-center tabular-nums ${
+                  livePitchFormsCount > 0 ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30' : 'bg-surface-3 border border-line text-fg-3'
+                }`}
+                title={`${livePitchFormsCount} live pitch forms`}
+              >
+                {livePitchFormsCount}
+              </span>
+            )}
+            {v.id === 'pitch-reviews' && (
+              <span
+                className={`ml-auto min-w-6 h-6 px-1.5 rounded-full text-xs font-semibold flex items-center justify-center tabular-nums ${
+                  pitchSubmissions.length > 0 ? 'bg-gold-foil/15 text-gold-text border border-gold-foil/35' : 'bg-surface-3 border border-line text-fg-3'
+                }`}
+                title={`${pitchSubmissions.length} submitted pitch decks`}
+              >
+                {pitchSubmissions.length}
               </span>
             )}
             {v.id === 'users' && flaggedUsersCount > 0 && (
@@ -550,6 +607,8 @@ function AdminAppInner() {
                 consents={consents}
                 logins={logins}
                 announcements={announcements}
+                pitchForms={pitchForms}
+                pitchSubmissions={pitchSubmissions}
                 onOpen={setSelected}
                 go={go}
               />
@@ -567,6 +626,9 @@ function AdminAppInner() {
                 config={PORTAL_DESK_CONFIG.startup}
                 onOpen={setSelected}
                 onToggleFlag={handleToggleFlag}
+                onOpenPitchDesk={() => openPitchDeskFor('startups')}
+                onOpenPitchReviews={() => openPitchReviewsFor('startups')}
+                pitchCount={pitchSubmissions.filter((s) => s.portal === 'startups').length}
               />
             )}
             {view === 'aimf' && (
@@ -575,6 +637,9 @@ function AdminAppInner() {
                 config={PORTAL_DESK_CONFIG.aimf}
                 onOpen={setSelected}
                 onToggleFlag={handleToggleFlag}
+                onOpenPitchDesk={() => openPitchDeskFor('aimf')}
+                onOpenPitchReviews={() => openPitchReviewsFor('aimf')}
+                pitchCount={pitchSubmissions.filter((s) => s.portal === 'aimf').length}
               />
             )}
             {view === 'dpiit' && (
@@ -583,10 +648,29 @@ function AdminAppInner() {
                 config={PORTAL_DESK_CONFIG.dpiit}
                 onOpen={setSelected}
                 onToggleFlag={handleToggleFlag}
+                onOpenPitchDesk={() => openPitchDeskFor('dpiit')}
+                onOpenPitchReviews={() => openPitchReviewsFor('dpiit')}
+                pitchCount={pitchSubmissions.filter((s) => s.portal === 'dpiit').length}
               />
             )}
             {view === 'announcements' && (
               <AnnouncementsDesk announcements={announcements} />
+            )}
+            {view === 'pitch' && (
+              <PitchDecksDesk
+                pitchForms={pitchForms}
+                pitchSubmissions={pitchSubmissions}
+                initialPortal={pitchDeskPortal}
+                onOpenReviews={openPitchReviewsFor}
+              />
+            )}
+            {view === 'pitch-reviews' && (
+              <PitchReviewsDesk
+                pitchForms={pitchForms}
+                pitchSubmissions={pitchSubmissions}
+                initialPortal={pitchDeskPortal}
+                onOpenPushForms={openPitchDeskFor}
+              />
             )}
             {view === 'users' && (
               <RegisteredUsers
@@ -680,7 +764,7 @@ function Card({ title, action, children, className = '' }) {
 
 /* ── Overview ─────────────────────────────────────────── */
 
-export function Overview({ registrations = [], users = [], queries = [], consents = [], logins = [], announcements = [], onOpen, go }) {
+export function Overview({ registrations = [], users = [], queries = [], consents = [], logins = [], announcements = [], pitchForms = [], pitchSubmissions = [], onOpen, go }) {
   const approvable = (registrations || []).filter((r) => r && TYPES[r.type]?.approvable);
   const pending = approvable.filter((r) => r && r.status === 'pending').length;
   const approved = approvable.filter((r) => r && r.status === 'approved').length;
@@ -717,6 +801,10 @@ export function Overview({ registrations = [], users = [], queries = [], consent
   const dpiitPending = dpiitList.filter((r) => r && r.status === 'pending').length;
   const liveAnnouncements = (announcements || []).filter((a) => a && a.published && !a.archived).length;
   const draftAnnouncements = (announcements || []).filter((a) => a && !a.published && !a.archived).length;
+  const livePitchForms = (pitchForms || []).filter((f) => f && f.published && !f.archived).length;
+  const aimfDecks = (pitchSubmissions || []).filter((s) => s.portal === 'aimf').length;
+  const dpiitDecks = (pitchSubmissions || []).filter((s) => s.portal === 'dpiit').length;
+  const startupDecks = (pitchSubmissions || []).filter((s) => s.portal === 'startups').length;
 
   const tiles = [
     { label: 'Registered Users', value: users.length, caption: `${approvable.length} conclave accreditations`, spark: regSpark, onClick: () => go('users') },
@@ -724,6 +812,8 @@ export function Overview({ registrations = [], users = [], queries = [], consent
     { label: 'Atal Innovation Mission Forum', value: aimfList.length, caption: aimfPending ? `${aimfPending} pending review` : 'AIMF registrations', accent: aimfPending ? '#FAB219' : undefined, onClick: () => go('aimf') },
     { label: 'DPIIT Startup Program', value: dpiitList.length, caption: dpiitPending ? `${dpiitPending} pending review` : 'DPIIT registrations', accent: dpiitPending ? '#FAB219' : undefined, onClick: () => go('dpiit') },
     { label: 'Portal Announcements', value: liveAnnouncements, caption: draftAnnouncements ? `${draftAnnouncements} draft${draftAnnouncements === 1 ? '' : 's'} saved` : 'AIMF · DPIIT · Startups', accent: '#D9B36A', onClick: () => go('announcements') },
+    { label: 'Push Pitch Forms', value: livePitchForms, caption: 'AIMF · DPIIT · Startups pitch calls', accent: livePitchForms ? '#0CA30C' : undefined, onClick: () => go('pitch') },
+    { label: 'Review Pitch Decks', value: pitchSubmissions.length, caption: `AIMF ${aimfDecks} · DPIIT ${dpiitDecks} · Startups ${startupDecks}`, accent: pitchSubmissions.length ? '#D9B36A' : undefined, onClick: () => go('pitch-reviews') },
     { label: 'Query Desk', value: openQueries, suffix: ` / ${queries.length}`, caption: `${openQueries} inquiries pending response`, onClick: () => go('queries'), accent: openQueries ? '#FAB219' : undefined },
     { label: 'Terms & Conditions', value: agreedConsents, suffix: ` / ${consents.length}`, caption: `${disagreedConsents} disagreements logged`, onClick: () => go('terms'), accent: disagreedConsents ? '#D03B3B' : '#0CA30C' },
     { label: 'Flagged for review', value: flaggedCount, caption: flaggedCount ? 'requires administrative attention' : 'no flagged items', accent: flaggedCount ? '#FAB219' : undefined, onClick: () => go('users') },
@@ -2490,7 +2580,7 @@ const PORTAL_DESK_CONFIG = {
   },
 };
 
-function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag }) {
+function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag, onOpenPitchDesk, onOpenPitchReviews, pitchCount = 0 }) {
   const [status, setStatus] = useState('all');
   const [q, setQ] = useState('');
   const [flagOnly, setFlagOnly] = useState(false);
@@ -2611,6 +2701,26 @@ function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag }
 
         <div className="flex flex-wrap gap-2 items-center">
           <SearchBox value={q} onChange={setQ} />
+          {onOpenPitchReviews && (
+            <button
+              type="button"
+              onClick={onOpenPitchReviews}
+              title={`Review and download ${config.noun} pitch presentations`}
+              className="btn-secondary h-10 px-3.5 text-sm shrink-0 border-gold-foil/35 text-gold-text"
+            >
+              <FileCheck2 className="w-4 h-4" strokeWidth={1.5} /> Review Decks ({pitchCount})
+            </button>
+          )}
+          {onOpenPitchDesk && (
+            <button
+              type="button"
+              onClick={onOpenPitchDesk}
+              title={`Push a Pitch Presentation submission form to the ${config.noun} portal`}
+              className="btn-secondary h-10 px-3.5 text-sm shrink-0 border-gold-foil/35 text-gold-text"
+            >
+              <Presentation className="w-4 h-4" strokeWidth={1.5} /> Push Pitch Form
+            </button>
+          )}
           <button
             onClick={handleEmailClick}
             disabled={!config.useAimfModal && !activeEmails.length}

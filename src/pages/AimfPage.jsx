@@ -26,9 +26,21 @@ import {
   Users,
   ShieldAlert,
   Pin,
+  Presentation,
 } from 'lucide-react';
-import { watchMyAimfAccreditations, watchMyDpiitAccreditations, watchMyRegistrationsForUser, watchMyEventApplications, submitEventApplication, isAdminAccount, watchAnnouncements } from '../data/registry';
+import {
+  watchMyAimfAccreditations,
+  watchMyDpiitAccreditations,
+  watchMyRegistrationsForUser,
+  watchMyEventApplications,
+  submitEventApplication,
+  isAdminAccount,
+  watchAnnouncements,
+  watchPitchForms,
+  watchMyPitchSubmissions,
+} from '../data/registry';
 import { mergePortalAnnouncements } from '../data/announcements';
+import PitchSubmissionSection from '../components/PitchSubmissionSection';
 import { useAuth } from '../auth/AuthContext';
 import SignInGate from '../auth/SignInGate';
 import { calendarFile, googleCalendarUrl } from '../data/events';
@@ -363,16 +375,22 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
   const [sector, setSector] = useState('All');
   const [copiedId, setCopiedId] = useState('');
 
-  // Horizontal Dashboard Navigation Tabs: 'profile' | 'announcements' | 'events' | 'apply'
+  // Horizontal Dashboard Navigation Tabs: 'profile' | 'announcements' | 'events' | 'apply' | 'pitch'
   const [activeTab, setActiveTab] = useState('profile');
   const [announcementFilter, setAnnouncementFilter] = useState('All');
   const portalKey = variant === 'dpiit' ? 'dpiit' : 'aimf';
   const [announcements, setAnnouncements] = useState(() => mergePortalAnnouncements([], { portal: portalKey }));
+  const [pitchForms, setPitchForms] = useState([]);
+  const [myPitchSubmissions, setMyPitchSubmissions] = useState([]);
 
   useEffect(() => {
     setAnnouncementFilter('All');
     return watchAnnouncements({ portal: portalKey }, setAnnouncements);
   }, [portalKey]);
+
+  useEffect(() => watchPitchForms({ portal: portalKey }, setPitchForms), [portalKey]);
+
+  useEffect(() => watchMyPitchSubmissions(user, setMyPitchSubmissions), [user]);
 
   const announcementCategories = useMemo(
     () => ['All', ...new Set(announcements.map((a) => a.category).filter(Boolean))],
@@ -643,7 +661,7 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
               </div>
             </div>
           </section>
-        ) : accreditations.length === 0 ? (
+        ) : accreditations.length === 0 && !isAdmin ? (
           <section className="theme-cream py-16 sm:py-24 bg-surface-0 flex-1 flex items-center justify-center">
             <div className="max-w-xl mx-auto px-4 sm:px-6 w-full text-center animate-fade-in">
               <div className="surface-card rounded-3xl p-8 sm:p-12 border border-line shadow-xl">
@@ -738,6 +756,28 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
                       Open
                     </span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('pitch')}
+                    className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all flex items-center gap-2 cursor-pointer ${
+                      activeTab === 'pitch'
+                        ? 'bg-surface-3 text-gold-text font-semibold border border-gold-foil/40 shadow-sm'
+                        : 'text-fg-3 hover:text-fg hover:bg-surface-2'
+                    }`}
+                  >
+                    <Presentation className="w-4 h-4" />
+                    <span>Pitch Presentation</span>
+                    <span
+                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
+                        pitchForms.length > 0
+                          ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
+                          : 'bg-surface-3 text-fg-3'
+                      }`}
+                    >
+                      {pitchForms.length > 0 ? `${pitchForms.length} Live` : '0'}
+                    </span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -783,6 +823,32 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
                       </div>
                     ) : (
                       <>
+                        {pitchForms.length > 0 && (
+                          <div className="rounded-2xl p-4 sm:p-5 bg-emerald-500/10 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <span className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500 shrink-0">
+                                <Presentation className="w-5 h-5" />
+                              </span>
+                              <div>
+                                <p className="text-sm font-semibold text-fg">
+                                  Pitch Presentation Form Open: {pitchForms[0].title}
+                                </p>
+                                <p className="text-xs text-fg-3">
+                                  Submit your deck ({(pitchForms[0].acceptedFormats || []).map((x) => x.toUpperCase()).join(', ')}) via the Pitch Presentation section.
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('pitch')}
+                              className="btn-primary h-9 px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto"
+                            >
+                              <span>Submit Pitch Deck</span>
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+
                         {/* General Details Box */}
                         <div className="surface-card rounded-2xl p-6 sm:p-8 border border-line shadow-sm">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-line/70">
@@ -1250,6 +1316,31 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
                       </div>
                     </div>
                   </div>
+                )}
+
+                {/* ══════════════════════════════════════════════
+                    TAB 5: PITCH PRESENTATION SUBMISSION
+                   ══════════════════════════════════════════════ */}
+                {activeTab === 'pitch' && (
+                  <PitchSubmissionSection
+                    portal={portalKey}
+                    portalLabel={cfg.shortName}
+                    user={user}
+                    primaryRegistration={
+                      primaryAimf
+                        ? {
+                            id: primaryAimf.id,
+                            name: user?.displayName || primaryAimf.name,
+                            organisation: primaryAimf.name,
+                            email: primaryAimf.email || user?.email,
+                            phone: primaryAimf.phone,
+                          }
+                        : null
+                    }
+                    forms={pitchForms}
+                    mySubmissions={myPitchSubmissions}
+                    onOpenAuth={openAuth}
+                  />
                 )}
 
               </div>
