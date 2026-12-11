@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, Component } from 'react';
 import {
-  LayoutDashboard, ClipboardCheck, Users, LogIn, Search, ExternalLink, Lock, Check, X,
+  LayoutDashboard, ClipboardCheck, Users, LogIn, Search, ExternalLink, Lock, Unlock, Check, X,
   Download, ArrowUpRight, Undo2, Database, LogOut, Activity, Menu, BellRing,
   HelpCircle, MessageSquare, Flag, Copy, AlertCircle, Mail, Phone, Building2, UserCheck, CheckCircle2,
   ShieldCheck, FileText, Trash2, Sparkles, Clock, Eye, EyeOff, Send, Code, Rocket,
@@ -1993,6 +1993,9 @@ function toAimfCsv(rows) {
 
 function AimfEmailModal({ recipients, onClose }) {
   const baseMail = aimfDelegateEmail();
+  const [fromName, setFromName] = useState('Team Bharat Connect');
+  const [fromEmail, setFromEmail] = useState(OFFICIAL_SENDER_EMAIL);
+  const [replyTo, setReplyTo] = useState(OFFICIAL_SENDER_EMAIL);
   const [allRecipients, setAllRecipients] = useState(() => recipients);
   const [selected, setSelected] = useState(() => recipients);
   const [customEmail, setCustomEmail] = useState('');
@@ -2003,6 +2006,9 @@ function AimfEmailModal({ recipients, onClose }) {
   const [gmailNotice, setGmailNotice] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState(null);
+
+  const cleanFromEmail = fromEmail.trim() || OFFICIAL_SENDER_EMAIL;
+  const cleanReplyTo = replyTo.trim() || cleanFromEmail;
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -2041,6 +2047,9 @@ function AimfEmailModal({ recipients, onClose }) {
       html: AIMF_EMAIL_TEMPLATE_HTML,
       idToken,
       endpointUrl: mailerUrl,
+      fromName: fromName.trim(),
+      fromEmail: cleanFromEmail,
+      replyTo: cleanReplyTo,
     });
     setSending(false);
     setSendResult(res);
@@ -2050,6 +2059,7 @@ function AimfEmailModal({ recipients, onClose }) {
     const url = gmailComposeUrl({
       bcc: selected.join(','),
       subject,
+      authuser: cleanFromEmail,
     });
     await copyRichEmailHtml(AIMF_EMAIL_TEMPLATE_HTML, baseMail.text);
     setGmailNotice(true);
@@ -2076,18 +2086,49 @@ function AimfEmailModal({ recipients, onClose }) {
         </div>
 
         <div className="p-6 space-y-5">
-          {/* Locked Official Sender */}
+          {/* Editable Sender & Reply-To */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-xl border border-line bg-surface-2/70 px-3.5 py-2.5">
-              <span className="block text-[11px] font-mono uppercase tracking-wider text-fg-3">From (Locked)</span>
-              <span className="mt-1 flex items-center gap-2 text-sm font-medium text-gold-text">
-                <Lock className="w-3.5 h-3.5 shrink-0" />
-                Team Bharat Connect &lt;{OFFICIAL_SENDER_EMAIL}&gt;
-              </span>
+            <div className="rounded-xl border border-line bg-surface-2/70 px-3.5 py-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-gold-text">
+                  <Unlock className="w-3 h-3 shrink-0" />
+                  From
+                </span>
+                <span className="text-[10px] font-mono uppercase tracking-wider text-fg-3">Editable</span>
+              </div>
+              <div className="space-y-1.5">
+                <input
+                  id="aimf-from-name"
+                  type="text"
+                  aria-label="Sender display name"
+                  value={fromName}
+                  onChange={(e) => setFromName(e.target.value)}
+                  placeholder="Sender name"
+                  className="w-full h-8 px-2.5 rounded-lg bg-surface-1 border border-line text-xs font-medium text-gold-text focus:outline-none focus:border-gold-foil"
+                />
+                <input
+                  id="aimf-from-email"
+                  type="email"
+                  aria-label="Sender email address"
+                  value={fromEmail}
+                  onChange={(e) => setFromEmail(e.target.value)}
+                  placeholder={OFFICIAL_SENDER_EMAIL}
+                  className="w-full h-8 px-2.5 rounded-lg bg-surface-1 border border-line text-xs font-mono text-fg focus:outline-none focus:border-gold-foil"
+                />
+              </div>
             </div>
-            <div className="rounded-xl border border-line bg-surface-2/70 px-3.5 py-2.5">
-              <span className="block text-[11px] font-mono uppercase tracking-wider text-fg-3">Reply-To</span>
-              <span className="mt-1 block text-sm font-mono text-fg">{OFFICIAL_SENDER_EMAIL}</span>
+            <div className="rounded-xl border border-line bg-surface-2/70 px-3.5 py-2.5 flex flex-col justify-between">
+              <label htmlFor="aimf-reply-to" className="block text-[11px] font-mono uppercase tracking-wider text-fg-3 mb-2">
+                Reply-To
+              </label>
+              <input
+                id="aimf-reply-to"
+                type="email"
+                value={replyTo}
+                onChange={(e) => setReplyTo(e.target.value)}
+                placeholder={OFFICIAL_SENDER_EMAIL}
+                className="w-full h-9 px-2.5 rounded-lg bg-surface-1 border border-line text-xs font-mono text-fg focus:outline-none focus:border-gold-foil"
+              />
             </div>
           </div>
 
@@ -2211,7 +2252,7 @@ function AimfEmailModal({ recipients, onClose }) {
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <label htmlFor="aimf-mailer-url" className="block text-xs font-mono uppercase tracking-wider text-fg-3">
-                Free Google Workspace Mailer URL (₹0 · 1,500/day via {OFFICIAL_SENDER_EMAIL})
+                Free Google Workspace Mailer URL (₹0 · 1,500/day via {cleanFromEmail})
               </label>
               <span className="text-[11px] font-mono text-emerald-400">No EmailJS fees</span>
             </div>
@@ -2227,7 +2268,7 @@ function AimfEmailModal({ recipients, onClose }) {
 
           {gmailNotice && (
             <div role="status" className="rounded-xl border border-[#0CA30C]/30 bg-[#0CA30C]/10 p-3.5 text-xs text-[#4cc38a] leading-relaxed">
-              Gmail Compose opened in a new tab (account: <span className="font-mono">{OFFICIAL_SENDER_EMAIL}</span>) with the formatted HTML template copied to your clipboard — click inside the Gmail message box and press <strong>Cmd+V</strong> (or <strong>Ctrl+V</strong>) to paste the full design.
+              Gmail Compose opened in a new tab (account: <span className="font-mono">{cleanFromEmail}</span>) with the formatted HTML template copied to your clipboard — click inside the Gmail message box and press <strong>Cmd+V</strong> (or <strong>Ctrl+V</strong>) to paste the full design.
             </div>
           )}
 
@@ -2243,10 +2284,10 @@ function AimfEmailModal({ recipients, onClose }) {
               {sendResult.reason === 'missing-mailer-url' ? (
                 <>
                   For 1-click auto-send without opening Gmail, deploy <span className="font-mono font-semibold">email-templates/google-apps-script-mailer.gs</span> at{' '}
-                  <span className="font-mono">script.google.com</span> while signed in as <span className="font-mono">{OFFICIAL_SENDER_EMAIL}</span> and paste the Web App URL above — or click <strong>Open in Gmail</strong> below right now.
+                  <span className="font-mono">script.google.com</span> while signed in as <span className="font-mono">{cleanFromEmail}</span> and paste the Web App URL above — or click <strong>Open in Gmail</strong> below right now.
                 </>
               ) : sendResult.ok ? (
-                <>Sent HTML email to {sendResult.sent} AIMF delegate{sendResult.sent === 1 ? '' : 's'} for free from {OFFICIAL_SENDER_EMAIL}.</>
+                <>Sent HTML email to {sendResult.sent} AIMF delegate{sendResult.sent === 1 ? '' : 's'} for free from {cleanFromEmail}.</>
               ) : (
                 <>Sent {sendResult.sent} email{sendResult.sent === 1 ? '' : 's'}, {sendResult.failed} failed{sendResult.error ? ` (${sendResult.error})` : ''}.</>
               )}
@@ -2258,7 +2299,7 @@ function AimfEmailModal({ recipients, onClose }) {
               type="button"
               onClick={openInGmail}
               className="btn-primary h-10 px-4 text-xs sm:text-sm font-semibold"
-              title={`Open Gmail Compose as ${OFFICIAL_SENDER_EMAIL} with HTML template copied`}
+              title={`Open Gmail Compose as ${cleanFromEmail} with HTML template copied`}
             >
               <Mail className="w-4 h-4" strokeWidth={1.5} /> Open in Gmail ({selected.length})
             </button>
@@ -2272,7 +2313,7 @@ function AimfEmailModal({ recipients, onClose }) {
                 onClick={handleSend}
                 disabled={!selected.length || sending || !mailerUrl.trim()}
                 className="btn-secondary h-10 px-4 text-xs sm:text-sm font-medium disabled:opacity-50"
-                title={mailerUrl.trim() ? `Auto-send HTML via ${OFFICIAL_SENDER_EMAIL}` : 'Paste your Google Apps Script URL above to enable 1-click auto-send'}
+                title={mailerUrl.trim() ? `Auto-send HTML via ${cleanFromEmail}` : 'Paste your Google Apps Script URL above to enable 1-click auto-send'}
               >
                 <Send className="w-4 h-4" strokeWidth={1.5} />
                 {sending ? 'Sending…' : `Auto-Send (${selected.length})`}

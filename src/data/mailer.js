@@ -61,11 +61,12 @@ export const aimfEmailReady = () => Boolean(getFreeMailerUrl());
 /**
  * Build a Gmail Web Compose URL (opens Gmail in browser instead of local mailto / Apple Mail).
  */
-export function gmailComposeUrl({ to = '', bcc = '', subject = '', body = '' } = {}) {
+export function gmailComposeUrl({ to = '', bcc = '', subject = '', body = '', authuser = SENDER_EMAIL } = {}) {
+  const sender = String(authuser || SENDER_EMAIL).trim() || SENDER_EMAIL;
   const params = new URLSearchParams({
     view: 'cm',
     fs: '1',
-    authuser: SENDER_EMAIL,
+    authuser: sender,
   });
   if (to) params.set('to', to);
   if (bcc) params.set('bcc', bcc);
@@ -164,7 +165,10 @@ export async function sendEmail(to, { subject, html }) {
 /**
  * Send the official AIMF HTML template email for free via Google Workspace Apps Script (info@bharatconnect.live).
  */
-export async function sendAimfBatchEmail(recipients, { subject, html, idToken, endpointUrl } = {}) {
+export async function sendAimfBatchEmail(
+  recipients,
+  { subject, html, idToken, endpointUrl, fromName, fromEmail, replyTo } = {},
+) {
   const list = [...new Set((recipients || []).map((e) => String(e || '').trim().toLowerCase()).filter(Boolean))];
   if (!list.length) return { ok: false, reason: 'no-recipients', sent: 0, failed: 0 };
 
@@ -175,6 +179,16 @@ export async function sendAimfBatchEmail(recipients, { subject, html, idToken, e
 
   const mail = aimfDelegateEmail({ subject });
   const bodyHtml = html || mail.html;
+  const payload = {
+    idToken: idToken || '',
+    recipients: list,
+    subject: mail.subject,
+    html: bodyHtml,
+    text: mail.text,
+  };
+  if (fromName && String(fromName).trim()) payload.fromName = String(fromName).trim();
+  if (fromEmail && String(fromEmail).trim()) payload.fromEmail = String(fromEmail).trim();
+  if (replyTo && String(replyTo).trim()) payload.replyTo = String(replyTo).trim();
 
   try {
     const res = await fetch(url, {
@@ -182,13 +196,7 @@ export async function sendAimfBatchEmail(recipients, { subject, html, idToken, e
       redirect: 'follow',
       // Simple text/plain Content-Type avoids CORS preflight against Google Apps Script Web Apps
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        idToken: idToken || '',
-        recipients: list,
-        subject: mail.subject,
-        html: bodyHtml,
-        text: mail.text,
-      }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) {

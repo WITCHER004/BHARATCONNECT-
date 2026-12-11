@@ -171,3 +171,31 @@ test('gmailComposeUrl generates Gmail Web Compose URL targeting info@bharatconne
   assert.equal(parsed.searchParams.get('bcc'), 'a@example.com,b@example.com');
   assert.equal(parsed.searchParams.get('su'), 'AIMF Registration - Bharat Connect 2026');
 });
+
+test('gmailComposeUrl and sendAimfBatchEmail support unlocked custom sender fields', async (t) => {
+  const url = gmailComposeUrl({
+    bcc: 'a@example.com',
+    subject: 'Custom Sender',
+    authuser: 'desk@bharatconnect.live',
+  });
+  assert.equal(new URL(url).searchParams.get('authuser'), 'desk@bharatconnect.live');
+
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ ok: true, sent: 1, failed: 0 }),
+  }));
+
+  const res = await sendAimfBatchEmail(['a@example.com'], {
+    idToken: 'tok-456',
+    endpointUrl: 'https://script.google.com/macros/s/test-id/exec',
+    fromName: 'AIMF Desk',
+    fromEmail: 'desk@bharatconnect.live',
+    replyTo: 'reply@bharatconnect.live',
+  });
+  assert.deepEqual(res, { ok: true, sent: 1, failed: 0 });
+  const body = JSON.parse(fetchMock.mock.calls[0].arguments[1].body);
+  assert.equal(body.fromName, 'AIMF Desk');
+  assert.equal(body.fromEmail, 'desk@bharatconnect.live');
+  assert.equal(body.replyTo, 'reply@bharatconnect.live');
+});

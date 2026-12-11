@@ -59,6 +59,25 @@ function doPost(e) {
     var subject = String(payload.subject || 'AIMF Registration - Bharat Connect 2026');
     var html = String(payload.html || '');
     var text = String(payload.text || 'Please view this email in an HTML-compatible client.');
+    var fromName = String(payload.fromName || SENDER_NAME).trim() || SENDER_NAME;
+    var fromEmail = String(payload.fromEmail || '').trim();
+    var replyTo = String(payload.replyTo || fromEmail || REPLY_TO).trim() || REPLY_TO;
+
+    var aliases = [];
+    try {
+      aliases = GmailApp.getAliases();
+    } catch (aliasErr) {
+      aliases = [];
+    }
+
+    var mailOptions = {
+      htmlBody: html,
+      name: fromName,
+      replyTo: replyTo,
+    };
+    if (fromEmail && aliases.indexOf(fromEmail) !== -1) {
+      mailOptions.from = fromEmail;
+    }
 
     var sent = 0;
     var failed = 0;
@@ -66,11 +85,7 @@ function doPost(e) {
       var to = String(recipients[i] || '').trim();
       if (!to) continue;
       try {
-        GmailApp.sendEmail(to, subject, text, {
-          htmlBody: html,
-          name: SENDER_NAME,
-          replyTo: REPLY_TO,
-        });
+        GmailApp.sendEmail(to, subject, text, mailOptions);
         sent++;
       } catch (err) {
         failed++;
@@ -81,7 +96,7 @@ function doPost(e) {
       ok: failed === 0 && sent > 0,
       sent: sent,
       failed: failed,
-      from: Session.getActiveUser().getEmail() || REPLY_TO,
+      from: mailOptions.from || Session.getActiveUser().getEmail() || REPLY_TO,
     });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
