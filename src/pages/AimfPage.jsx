@@ -25,8 +25,10 @@ import {
   MapPin,
   Users,
   ShieldAlert,
+  Pin,
 } from 'lucide-react';
-import { watchMyAimfAccreditations, watchMyDpiitAccreditations, watchMyRegistrationsForUser, watchMyEventApplications, submitEventApplication, isAdminAccount } from '../data/registry';
+import { watchMyAimfAccreditations, watchMyDpiitAccreditations, watchMyRegistrationsForUser, watchMyEventApplications, submitEventApplication, isAdminAccount, watchAnnouncements } from '../data/registry';
+import { mergePortalAnnouncements } from '../data/announcements';
 import { useAuth } from '../auth/AuthContext';
 import SignInGate from '../auth/SignInGate';
 import { calendarFile, googleCalendarUrl } from '../data/events';
@@ -47,59 +49,6 @@ const STATUS_VIEW = {
   approved: { label: 'Approved', Icon: CheckCircle2, cls: 'text-[#0A7A0A] bg-[#0CA30C]/10 border-[#0CA30C]/35' },
   declined: { label: 'Declined', Icon: XCircle, cls: 'text-[#B02E2E] bg-[#D03B3B]/10 border-[#D03B3B]/35' },
 };
-
-/* ── AIMF Announcements Data ───────────────────────── */
-
-const AIMF_ANNOUNCEMENTS = [
-  {
-    id: 'ann-aimf-1',
-    category: 'Pavilion & Stalls',
-    priority: 'High Priority',
-    date: '25 Nov 2026',
-    title: 'AIMF Pavilion: Booth Allocation & Showcase Manual Released',
-    summary: 'The formal stall layout and showcase specifications for the Atal Innovation Mission Forum (AIMF) Pavilion are now finalized. Each accredited startup receives a presentation pod with official fascia branding, lighting, power supply, and demo counter.',
-    details: 'Stall handover and technical setup begin at 14:00 IST on 17 Dec 2026. Founder badges must be collected from the Hall 1 Protocol Reception Desk upon producing your BC.AIMF Registration ID.',
-    actionText: 'Apply for Pavilion Pod',
-    actionTab: 'apply',
-    badgeCls: 'bg-coral/10 text-coral border-coral/30',
-  },
-  {
-    id: 'ann-aimf-2',
-    category: 'Investors & VCs',
-    priority: 'Featured Opportunity',
-    date: '22 Nov 2026',
-    title: 'Bilateral Deal-Room: 35 Sovereign & VC Funds Confirmed for 1-on-1 Pitch Sessions',
-    summary: 'Over 35 sovereign wealth investment arms, regional family offices, and leading Tier-1 VCs from the UAE, Saudi Arabia, Qatar, Oman, and India have confirmed participation in curated 20-minute deal-room sessions.',
-    details: 'Startups with working prototypes or commercial traction will be prioritized for bilateral meeting rooms. Ensure your pitch deck and valuation framework are up to date.',
-    actionText: 'Apply for Deal-Room Matchmaking',
-    actionTab: 'apply',
-    badgeCls: 'bg-gold-foil/15 text-gold-text border-gold-foil/40',
-  },
-  {
-    id: 'ann-aimf-3',
-    category: 'Pitch Competitions',
-    priority: 'Curatorial Selection',
-    date: '18 Nov 2026',
-    title: 'Grand Auditorium Pitch Finale: 15 Frontier Startups to Pitch Before Union & GCC Ministers',
-    summary: 'The Conclave Curatorial Jury will select 15 finalists across the Startup and AIMF Pavilions to deliver a 7-minute live pitch on the Grand Auditorium main stage on 19 Dec 2026.',
-    details: 'Focus verticals include AgriTech & Food Security, CleanTech & Energy Transition, FinTech & Digital Corridors, and Generative AI / DeepTech.',
-    actionText: 'Apply for Main Stage Pitch',
-    actionTab: 'apply',
-    badgeCls: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30',
-  },
-  {
-    id: 'ann-aimf-4',
-    category: 'Protocol & VIP',
-    priority: 'General Notice',
-    date: '14 Nov 2026',
-    title: 'Complimentary VIP All-Access Delegate Passes for Co-founders & Core Team',
-    summary: 'In addition to the primary founder pass, each registered AIMF venture receives two complimentary All-Access E-Badges for co-founders or core technical leads.',
-    details: 'Includes full access to ministerial plenary keynotes, Yashobhoomi VIP networking lounge, and bilateral networking lunches across both days.',
-    actionText: 'Apply for Team Passes',
-    actionTab: 'apply',
-    badgeCls: 'bg-surface-3 text-fg-2 border-line',
-  },
-];
 
 /* ── AIMF Upcoming Events Data ─────────────────────── */
 
@@ -263,57 +212,6 @@ function openGoogleCal(e) {
   window.open(googleCalendarUrl(item), '_blank', 'noopener,noreferrer');
 }
 
-const DPIIT_ANNOUNCEMENTS = [
-  {
-    id: 'ann-dpiit-1',
-    category: 'Pavilion & Stalls',
-    priority: 'High Priority',
-    date: '25 Nov 2026',
-    title: 'DPIIT Startup Pavilion: Collaboration Pod Allocation & Showcase Manual Released',
-    summary: 'The formal stall layout and showcase specifications for the Collaboration with DPIIT Startup Program Pavilion are now finalized. Each accredited startup or business receives a showcase pod with fascia branding, lighting, power supply, and demo counter.',
-    details: 'Stall handover and technical setup begin at 14:00 IST on 17 Dec 2026. Delegate badges must be collected from the Hall 1 Protocol Reception Desk upon producing your BC.DPIIT Registration ID.',
-    actionText: 'Apply for Pavilion Pod',
-    actionTab: 'apply',
-    badgeCls: 'bg-coral/10 text-coral border-coral/30',
-  },
-  {
-    id: 'ann-dpiit-2',
-    category: 'Investors & VCs',
-    priority: 'Featured Opportunity',
-    date: '22 Nov 2026',
-    title: 'DPIIT-GCC Bilateral Deal-Room: 35 Sovereign & VC Funds Confirmed for 1-on-1 Sessions',
-    summary: 'Over 35 sovereign wealth investment arms, regional family offices, and Tier-1 VCs from the UAE, Saudi Arabia, Qatar, Oman, and India have confirmed participation in curated 20-minute deal-room sessions.',
-    details: 'DPIIT-recognised startups and high-growth businesses with commercial traction will be prioritized for bilateral meeting rooms.',
-    actionText: 'Apply for Deal-Room Matchmaking',
-    actionTab: 'apply',
-    badgeCls: 'bg-gold-foil/15 text-gold-text border-gold-foil/40',
-  },
-  {
-    id: 'ann-dpiit-3',
-    category: 'Pitch Competitions',
-    priority: 'Curatorial Selection',
-    date: '18 Nov 2026',
-    title: 'Grand Auditorium Pitch Finale: 15 DPIIT & Frontier Startups to Pitch Before Ministers',
-    summary: 'The Conclave Curatorial Jury will select 15 finalists across the Startup and DPIIT Pavilions to deliver a 7-minute live pitch on the Grand Auditorium main stage on 19 Dec 2026.',
-    details: 'Focus verticals include AgriTech & Food Security, CleanTech & Energy Transition, FinTech & Digital Corridors, and Generative AI / DeepTech.',
-    actionText: 'Apply for Main Stage Pitch',
-    actionTab: 'apply',
-    badgeCls: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30',
-  },
-  {
-    id: 'ann-dpiit-4',
-    category: 'Protocol & VIP',
-    priority: 'General Notice',
-    date: '14 Nov 2026',
-    title: 'Complimentary VIP All-Access Delegate Passes for Founders & Business Leads',
-    summary: 'In addition to the primary pass, each accredited startup or business under Collaboration with DPIIT Startup Program receives two complimentary All-Access E-Badges for co-founders or business directors.',
-    details: 'Includes full access to ministerial plenary keynotes, Yashobhoomi VIP networking lounge, and bilateral networking lunches across both days.',
-    actionText: 'Apply for Team Passes',
-    actionTab: 'apply',
-    badgeCls: 'bg-surface-3 text-fg-2 border-line',
-  },
-];
-
 const DPIIT_UPCOMING_EVENTS = [
   AIMF_UPCOMING_EVENTS[0],
   {
@@ -407,7 +305,6 @@ const PORTAL_PROFILES = {
     applySub: 'Direct access to bilateral investor deal rooms, main stage pitch slots, and AIMF showcase pods.',
     modalTag: 'AIMF Opportunity Application',
     podOptionLabel: 'AIMF Pavilion Demo Pod Allocation',
-    announcements: AIMF_ANNOUNCEMENTS,
     events: AIMF_UPCOMING_EVENTS,
     applyEvents: AIMF_APPLY_EVENTS,
   },
@@ -443,7 +340,6 @@ const PORTAL_PROFILES = {
     applySub: 'Direct access to bilateral investor deal rooms, main stage pitch slots, and DPIIT showcase pods.',
     modalTag: 'DPIIT Collaboration Opportunity',
     podOptionLabel: 'DPIIT Pavilion Demo Pod Allocation',
-    announcements: DPIIT_ANNOUNCEMENTS,
     events: DPIIT_UPCOMING_EVENTS,
     applyEvents: DPIIT_APPLY_EVENTS,
   },
@@ -470,6 +366,18 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
   // Horizontal Dashboard Navigation Tabs: 'profile' | 'announcements' | 'events' | 'apply'
   const [activeTab, setActiveTab] = useState('profile');
   const [announcementFilter, setAnnouncementFilter] = useState('All');
+  const portalKey = variant === 'dpiit' ? 'dpiit' : 'aimf';
+  const [announcements, setAnnouncements] = useState(() => mergePortalAnnouncements([], { portal: portalKey }));
+
+  useEffect(() => {
+    setAnnouncementFilter('All');
+    return watchAnnouncements({ portal: portalKey }, setAnnouncements);
+  }, [portalKey]);
+
+  const announcementCategories = useMemo(
+    () => ['All', ...new Set(announcements.map((a) => a.category).filter(Boolean))],
+    [announcements],
+  );
 
   // Applied Events State
   const [appliedEvents, setAppliedEvents] = useState(() => {
@@ -795,7 +703,7 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
                     <Bell className="w-4 h-4" />
                     <span>Announcements</span>
                     <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${activeTab === 'announcements' ? 'bg-gold-foil/20 text-gold-text' : 'bg-surface-3 text-fg-3'}`}>
-                      {cfg.announcements.length}
+                      {announcements.length}
                     </span>
                   </button>
 
@@ -1099,7 +1007,7 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
                       </div>
 
                       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-                        {['All', 'Pavilion & Stalls', 'Investors & VCs', 'Pitch Competitions', 'Protocol & VIP'].map((cat) => (
+                        {announcementCategories.map((cat) => (
                           <button
                             key={cat}
                             type="button"
@@ -1115,12 +1023,17 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
                     </div>
 
                     <div className="space-y-4">
-                      {cfg.announcements
+                      {announcements
                         .filter((a) => announcementFilter === 'All' || a.category === announcementFilter)
                         .map((ann) => (
                           <div key={ann.id} className="surface-card rounded-2xl p-6 sm:p-7 border border-line hover:border-gold-foil/30 transition-all shadow-sm">
                             <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {ann.pinned && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-gold-foil text-[#141008]">
+                                    <Pin className="w-3 h-3" /> Pinned
+                                  </span>
+                                )}
                                 <span className={`text-[11px] font-mono font-medium px-2.5 py-0.5 rounded-full border ${ann.badgeCls}`}>
                                   {ann.priority}
                                 </span>
@@ -1131,17 +1044,33 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
 
                             <h3 className="font-serif text-lg sm:text-xl font-medium text-fg">{ann.title}</h3>
                             <p className="mt-2 text-sm text-fg-2 leading-relaxed">{ann.summary}</p>
-                            <p className="mt-2 text-xs text-fg-3 leading-relaxed border-l-2 border-gold-foil/40 pl-3 py-0.5">{ann.details}</p>
+                            {ann.details && (
+                              <p className="mt-2 text-xs text-fg-3 leading-relaxed border-l-2 border-gold-foil/40 pl-3 py-0.5">{ann.details}</p>
+                            )}
 
-                            <div className="mt-4 pt-4 border-t border-line/60 flex items-center justify-between">
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab(ann.actionTab)}
-                                className="text-xs font-semibold text-gold-text hover:text-coral transition-colors flex items-center gap-1 cursor-pointer"
-                              >
-                                <span>{ann.actionText}</span>
-                                <ChevronRight className="w-3.5 h-3.5" />
-                              </button>
+                            <div className="mt-4 pt-4 border-t border-line/60 flex flex-wrap items-center justify-between gap-3">
+                              {ann.actionTab ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveTab(ann.actionTab)}
+                                  className="text-xs font-semibold text-gold-text hover:text-coral transition-colors flex items-center gap-1 cursor-pointer"
+                                >
+                                  <span>{ann.actionText || 'Open Tab'}</span>
+                                  <ChevronRight className="w-3.5 h-3.5" />
+                                </button>
+                              ) : ann.actionUrl ? (
+                                <a
+                                  href={href(ann.actionUrl)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-xs font-semibold text-gold-text hover:text-coral transition-colors inline-flex items-center gap-1"
+                                >
+                                  <span>{ann.actionText || 'View Details'}</span>
+                                  <ArrowUpRight className="w-3.5 h-3.5" />
+                                </a>
+                              ) : (
+                                <span />
+                              )}
                               <span className="text-[11px] font-mono text-fg-3">Bharat Connect Secretariat · Protocol Desk</span>
                             </div>
                           </div>

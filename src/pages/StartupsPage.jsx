@@ -30,9 +30,11 @@ import {
   Briefcase,
   ShieldCheck,
   ShieldAlert,
-  Tag
+  Tag,
+  Pin
 } from 'lucide-react';
-import { watchMyStartups, watchMyAimfAccreditations, watchMyDpiitAccreditations, watchMyEventApplications, submitEventApplication, isAdminAccount } from '../data/registry';
+import { watchMyStartups, watchMyAimfAccreditations, watchMyDpiitAccreditations, watchMyEventApplications, submitEventApplication, isAdminAccount, watchAnnouncements } from '../data/registry';
+import { mergePortalAnnouncements } from '../data/announcements';
 import { useAuth } from '../auth/AuthContext';
 import SignInGate from '../auth/SignInGate';
 import { EVENTS, eventStatus, calendarFile, googleCalendarUrl } from '../data/events';
@@ -55,59 +57,6 @@ const STATUS_VIEW = {
   approved: { label: 'Approved', Icon: CheckCircle2, cls: 'text-[#0A7A0A] bg-[#0CA30C]/10 border-[#0CA30C]/35' },
   declined: { label: 'Declined', Icon: XCircle, cls: 'text-[#B02E2E] bg-[#D03B3B]/10 border-[#D03B3B]/35' },
 };
-
-/* ── Announcements Data ────────────────────────────── */
-
-const ANNOUNCEMENTS = [
-  {
-    id: 'ann-1',
-    category: 'Pavilion & Stalls',
-    priority: 'High Priority',
-    date: '25 Nov 2026',
-    title: 'Startup Pavilion: Booth Allocation & Shell Scheme Stall Manual Released',
-    summary: 'The formal stall layout and shell scheme specifications for Hall 4 Startup Arena are now finalized. Each accredited startup receives a 3x3m prefabricated booth with official fascia name board, spot lighting, power supply, and standard presentation counter.',
-    details: 'Stall handover and technical setup begin at 14:00 IST on 17 Dec 2026. Founder badges must be collected from the Hall 1 Protocol Reception Desk upon producing your BMF.BC-SEO Accreditation ID.',
-    actionText: 'Download Stall Manual (PDF)',
-    actionLink: '#',
-    badgeCls: 'bg-coral/10 text-coral border-coral/30',
-  },
-  {
-    id: 'ann-2',
-    category: 'Investors & VCs',
-    priority: 'Featured Opportunity',
-    date: '22 Nov 2026',
-    title: 'Bilateral Deal-Room: 35 Sovereign & VC Funds Confirmed for 1-on-1 Pitch Sessions',
-    summary: 'Over 35 sovereign wealth investment arms, regional family offices, and leading Tier-1 VCs from the UAE, Saudi Arabia, Qatar, Oman, and India have confirmed participation in curated 20-minute speed-dating rounds.',
-    details: 'Startups with working prototypes or commercial traction will be prioritized for bilateral meeting rooms. Ensure your pitch deck and valuation framework are up to date.',
-    actionText: 'Apply for Deal-Room Matchmaking',
-    actionTab: 'apply',
-    badgeCls: 'bg-gold-foil/15 text-gold-text border-gold-foil/40',
-  },
-  {
-    id: 'ann-3',
-    category: 'Pitch Competitions',
-    priority: 'Curatorial Selection',
-    date: '18 Nov 2026',
-    title: 'Grand Auditorium Pitch Finale: 15 Frontier Startups to Pitch Before Union & GCC Ministers',
-    summary: 'The Conclave Curatorial Jury will select 15 finalists from the Startup Pavilion to deliver a 7-minute live pitch on the Grand Auditorium main stage on 19 Dec 2026.',
-    details: 'Focus verticals include AgriTech & Food Security, CleanTech & Energy Transition, FinTech & Digital Corridors, and Generative AI / DeepTech.',
-    actionText: 'Apply for Main Stage Pitch',
-    actionTab: 'apply',
-    badgeCls: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30',
-  },
-  {
-    id: 'ann-4',
-    category: 'Protocol & VIP',
-    priority: 'General Notice',
-    date: '12 Nov 2026',
-    title: 'Complimentary VIP All-Access Delegate Passes for Co-founders & Core Team',
-    summary: 'In addition to the primary founder pass, each registered venture receives two complimentary All-Access E-Badges for co-founders or core technical leads.',
-    details: 'Includes full access to the ministerial plenary keynotes, Yashobhoomi VIP networking lounge, and bilateral networking lunches across both days.',
-    actionText: 'Apply for Team Passes',
-    actionTab: 'apply',
-    badgeCls: 'bg-surface-3 text-fg-2 border-line',
-  },
-];
 
 /* ── Upcoming Events Data ──────────────────────────── */
 
@@ -295,6 +244,9 @@ export default function StartupsPage({ onNavigate }) {
   // Horizontal Dashboard Navigation Tabs
   const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'announcements' | 'events' | 'apply'
   const [announcementFilter, setAnnouncementFilter] = useState('All');
+  const [announcements, setAnnouncements] = useState(() => mergePortalAnnouncements([], { portal: 'startups' }));
+
+  useEffect(() => watchAnnouncements({ portal: 'startups' }, setAnnouncements), []);
 
   // Event Applications State
   const [appliedEvents, setAppliedEvents] = useState(() => {
@@ -492,10 +444,15 @@ export default function StartupsPage({ onNavigate }) {
     }
   };
 
+  const announcementCategories = useMemo(
+    () => ['All', ...new Set(announcements.map((a) => a.category).filter(Boolean))],
+    [announcements],
+  );
+
   // Filtered announcements
-  const filteredAnnouncements = ANNOUNCEMENTS.filter((ann) => {
+  const filteredAnnouncements = announcements.filter((ann) => {
     if (announcementFilter === 'All') return true;
-    return ann.category.toLowerCase().includes(announcementFilter.toLowerCase());
+    return String(ann.category || '').toLowerCase() === announcementFilter.toLowerCase();
   });
 
   const primaryStartup = startups[0] || null;
@@ -652,7 +609,7 @@ export default function StartupsPage({ onNavigate }) {
               <Bell className="w-4 h-4" />
               <span>Announcements</span>
               <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${activeTab === 'announcements' ? 'bg-gold-foil/20 text-gold-text' : 'bg-surface-3 text-fg-3'}`}>
-                {ANNOUNCEMENTS.length}
+                {announcements.length}
               </span>
             </button>
 
@@ -958,7 +915,7 @@ export default function StartupsPage({ onNavigate }) {
 
                 {/* Filter chips */}
                 <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Announcement categories">
-                  {['All', 'Pavilion', 'Investors', 'Pitch', 'Protocol'].map((cat) => (
+                  {announcementCategories.map((cat) => (
                     <button
                       key={cat}
                       type="button"
@@ -984,6 +941,11 @@ export default function StartupsPage({ onNavigate }) {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                       <div className="flex flex-wrap items-center gap-2">
+                        {ann.pinned && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-gold-foil text-[#141008]">
+                            <Pin className="w-3 h-3" /> Pinned
+                          </span>
+                        )}
                         <span className={`px-2.5 py-0.5 rounded-md text-xs font-mono font-medium border ${ann.badgeCls}`}>
                           {ann.priority}
                         </span>
@@ -1003,9 +965,11 @@ export default function StartupsPage({ onNavigate }) {
                       {ann.summary}
                     </p>
 
-                    <div className="mt-4 p-4 rounded-xl bg-surface-2 border border-line text-xs sm:text-sm text-fg-3 leading-relaxed">
-                      {ann.details}
-                    </div>
+                    {ann.details && (
+                      <div className="mt-4 p-4 rounded-xl bg-surface-2 border border-line text-xs sm:text-sm text-fg-3 leading-relaxed">
+                        {ann.details}
+                      </div>
+                    )}
 
                     <div className="mt-6 pt-5 border-t border-line/60 flex flex-wrap items-center justify-between gap-4">
                       <span className="text-xs text-gold-text font-mono">Issued by Secretariat Protocol Office</span>
@@ -1015,10 +979,20 @@ export default function StartupsPage({ onNavigate }) {
                           onClick={() => setActiveTab(ann.actionTab)}
                           className="btn-primary h-10 px-4 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-[0.98]"
                         >
-                          <span>{ann.actionText}</span>
+                          <span>{ann.actionText || 'Open Tab'}</span>
                           <ChevronRight className="w-3.5 h-3.5" />
                         </button>
-                      ) : (
+                      ) : ann.actionUrl ? (
+                        <a
+                          href={href(ann.actionUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-primary h-10 px-4 text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm active:scale-[0.98]"
+                        >
+                          <span>{ann.actionText || 'View Details'}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </a>
+                      ) : ann.id === 'ann-1' && ann.actionText ? (
                         <button
                           type="button"
                           onClick={() => alert('The official Pavilion & Stall Layout PDF will be dispatched directly to your registered email.')}
@@ -1027,7 +1001,7 @@ export default function StartupsPage({ onNavigate }) {
                           <Download className="w-3.5 h-3.5" />
                           <span>{ann.actionText}</span>
                         </button>
-                      )}
+                      ) : null}
                     </div>
                   </article>
                 ))}

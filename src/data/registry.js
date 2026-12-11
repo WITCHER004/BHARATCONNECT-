@@ -6,6 +6,7 @@
     queries/{ref}          helpdesk inquiries
     logins/{autoId}        sign-in / sign-up / sign-out log
     startupDirectory/{ref} public card of each approved startup (written when an admin approves)
+    announcements/{id}     portal & main-site announcements (AIMF, DPIIT, Startups)
     counters/{code}        last reference number per type, so BMF.BC-XXX-00001 … is unique site-wide
 
   The site calls submitRegistration / submitQuery / recordLogin. The admin panel calls
@@ -18,6 +19,12 @@ import {
 import { db, auth, ensureSignedIn } from '../firebase';
 import { sendEmail } from './mailer';
 import { receivedEmail, adminAlertEmail, decisionEmail } from './emails';
+import {
+  DEFAULT_ANNOUNCEMENT_IDS,
+  formatAnnouncementDate,
+  mergePortalAnnouncements,
+  normalizeAnnouncementRecord,
+} from './announcements';
 
 /* ── Registration types ─────────────────────────────── */
 
@@ -597,11 +604,22 @@ function toRecord(d, coll) {
 }
 
 // Live copies of the collections, kept while the admin panel is subscribed
-const cache = { registrations: [], queries: [], logins: [], consents: [] };
+const cache = { registrations: [], queries: [], logins: [], consents: [], announcements: [] };
 const listeners = new Set();
 let unsubs = [];
 let lastError = null;
 const notify = () => listeners.forEach((cb) => cb());
+
+function toAnnouncementRecord(d) {
+  const data = d.data();
+  return normalizeAnnouncementRecord({
+    ...data,
+    id: data.id || d.id,
+    createdAt: iso(data.createdAt) || iso(data.updatedAt) || new Date().toISOString(),
+    updatedAt: iso(data.updatedAt) || iso(data.createdAt) || new Date().toISOString(),
+    source: 'live',
+  });
+}
 
 function startListening() {
   lastError = null;
@@ -623,6 +641,10 @@ function startListening() {
           source: 'live',
         };
       });
+      notify();
+    }, () => {}),
+    onSnapshot(collection(db, 'announcements'), (s) => {
+      cache.announcements = s.docs.map(toAnnouncementRecord).filter(Boolean);
       notify();
     }, () => {}),
   ];
@@ -769,6 +791,237 @@ export function listTermsConsents({ includeSamples = false } = {}) {
   const liveList = Array.from(map.values());
   const all = includeSamples ? [...liveList, ...sampleTermsConsents()] : liveList;
   return all.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+}
+
+/* ── Portal Announcements (AIMF, DPIIT, Startups & Main Portal) ── */
+
+const LOCAL_ANNOUNCEMENTS_KEY = 'babc_portal_announcements';
+const LOCAL_DELETED_ANNOUNCEMENTS_KEY = 'babc_deleted_announcements';
+
+function getLocalAnnouncements() {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const list = JSON.parse(localStorage.getItem(LOCAL_ANNOUNCEMENTS_KEY) || '[]');
+    return Array.isArray(list) ? list.map(normalizeAnnouncementRecord).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function setLocalAnnouncements(list) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(LOCAL_ANNOUNCEMENTS_KEY, JSON.stringify(list));
+  } catch { /* storage unavailable */ }
+}
+
+function getLocalDeletedIds() {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const list = JSON.parse(localStorage.getItem(LOCAL_DELETED_ANNOUNCEMENTS_KEY) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function setLocalDeletedIds(ids) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(LOCAL_DELETED_ANNOUNCEMENTS_KEY, JSON.stringify([...new Set(ids)]));
+  } catch { /* storage unavailable */ }
+}
+
+function dispatchAnnouncementsChange() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('babc-announcements-change'));
+  }
+}
+
+function mergeLiveAndLocalAnnouncements(firestoreDocs = [], localDocs = []) {
+  const deletedSet = new Set(getLocalDeletedIds());
+  const map = new Map();
+  (firestoreDocs || []).forEach((item) => {
+    if (item?.id && !deletedSet.has(item.id)) map.set(item.id, item);
+  });
+  (localDocs || []).forEach((item) => {
+    if (!item?.id || deletedSet.has(item.id)) return;
+    const prev = map.get(item.id);
+    if (!prev || new Date(item.updatedAt || 0).getTime() >= new Date(prev.updatedAt || 0).getTime()) {
+      map.set(item.id, item);
+    }
+  });
+  return Array.from(map.values());
+}
+
+export function listAnnouncements({ portal = 'all', includeDrafts = true, includeArchived = false } = {}) {
+  const combined = mergeLiveAndLocalAnnouncements(cache.announcements, getLocalAnnouncements());
+  return mergePortalAnnouncements(combined, { portal, includeDrafts, includeArchived });
+}
+
+export function watchAnnouncements(options, cb) {
+  const opts = typeof options === 'string' ? { portal: options } : (options || {});
+  let latestFirestore = [];
+
+  const emit = () => {
+    const combined = mergeLiveAndLocalAnnouncements(latestFirestore, getLocalAnnouncements());
+    cb(mergePortalAnnouncements(combined, opts));
+  };
+
+  if (typeof window === 'undefined') {
+    emit();
+    return () => {};
+  }
+
+  emit();
+  const q = query(collection(db, 'announcements'), where('published', '==', true));
+  const unsubSnap = onSnapshot(
+    q,
+    (snap) => {
+      latestFirestore = snap.docs.map(toAnnouncementRecord).filter(Boolean);
+      emit();
+    },
+    () => emit(),
+  );
+
+  const onChange = () => emit();
+  window.addEventListener('babc-announcements-change', onChange);
+  window.addEventListener('storage', onChange);
+
+  return () => {
+    unsubSnap();
+    window.removeEventListener('babc-announcements-change', onChange);
+    window.removeEventListener('storage', onChange);
+  };
+}
+
+function normalizeActionUrl(url) {
+  const trimmed = String(url || '').trim();
+  if (!trimmed) return '';
+  return /^https?:\/\//i.test(trimmed) ? trimmed.slice(0, 500) : `https://${trimmed}`.slice(0, 500);
+}
+
+export async function saveAnnouncement(input) {
+  const portals = Array.isArray(input.portals)
+    ? [...new Set(input.portals.filter((p) => ['aimf', 'dpiit', 'startups'].includes(p)))]
+    : [];
+  if (!portals.length) {
+    throw new Error('Select at least one portal (AIMF, DPIIT, or Startups).');
+  }
+  const title = String(input.title || '').trim().slice(0, 240);
+  const summary = String(input.summary || '').trim().slice(0, 3000);
+  if (!title || !summary) {
+    throw new Error('Announcement headline and summary are required.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const id = input.id || `BC-ANN-${Date.now().toString(36).toUpperCase()}`;
+  const isDefault = DEFAULT_ANNOUNCEMENT_IDS.has(id);
+
+  const baseFields = {
+    id,
+    title,
+    summary,
+    details: String(input.details || '').trim().slice(0, 3000),
+    category: String(input.category || 'General Notice').trim().slice(0, 80),
+    priority: String(input.priority || 'General Notice').trim().slice(0, 60),
+    dateLabel: String(input.dateLabel || formatAnnouncementDate(input.createdAt || nowIso)).slice(0, 60),
+    portals,
+    showOnHome: input.showOnHome !== undefined ? !!input.showOnHome : true,
+    pinned: !!input.pinned,
+    published: input.published !== undefined ? !!input.published : true,
+    archived: !!input.archived,
+    actionText: String(input.actionText || '').trim().slice(0, 100),
+    actionTab: String(input.actionTab || '').trim().slice(0, 40),
+    actionUrl: normalizeActionUrl(input.actionUrl),
+    createdBy: String(auth.currentUser?.email || input.createdBy || 'admin').slice(0, 254),
+  };
+
+  // Update in-memory cache immediately for crisp admin UI responsiveness
+  const localNorm = normalizeAnnouncementRecord({
+    ...baseFields,
+    createdAt: input.createdAt || nowIso,
+    updatedAt: nowIso,
+    isDefault,
+    source: 'live',
+  });
+  const cacheIdx = cache.announcements.findIndex((a) => a.id === id);
+  if (cacheIdx >= 0) cache.announcements[cacheIdx] = localNorm;
+  else cache.announcements.unshift(localNorm);
+  setLocalDeletedIds(getLocalDeletedIds().filter((x) => x !== id));
+  notify();
+
+  try {
+    const ref = doc(db, 'announcements', id);
+    const existing = await getDoc(ref).catch(() => null);
+    if (existing?.exists()) {
+      await updateDoc(ref, {
+        ...baseFields,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ...baseFields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    setLocalAnnouncements(getLocalAnnouncements().filter((a) => a.id !== id));
+    dispatchAnnouncementsChange();
+    return { id, synced: true };
+  } catch (err) {
+    const fallback = normalizeAnnouncementRecord({ ...localNorm, source: 'local' });
+    const list = getLocalAnnouncements().filter((a) => a.id !== id);
+    list.unshift(fallback);
+    setLocalAnnouncements(list);
+    dispatchAnnouncementsChange();
+    notify();
+    return { id, synced: false, error: err?.code || err?.message || 'sync-failed' };
+  }
+}
+
+export async function toggleAnnouncementPublished(item) {
+  return saveAnnouncement({
+    ...item,
+    published: !item.published,
+    archived: false,
+  });
+}
+
+export async function toggleAnnouncementPinned(item) {
+  return saveAnnouncement({
+    ...item,
+    pinned: !item.pinned,
+  });
+}
+
+export async function deleteAnnouncement(item) {
+  if (!item?.id) return { synced: false };
+  const isDefault = DEFAULT_ANNOUNCEMENT_IDS.has(item.id) || !!item.isDefault;
+
+  if (isDefault) {
+    // Archive built-in default so public queries with `published == true` also suppress it
+    return saveAnnouncement({
+      ...item,
+      published: true,
+      archived: true,
+    });
+  }
+
+  cache.announcements = cache.announcements.filter((a) => a.id !== item.id);
+  setLocalAnnouncements(getLocalAnnouncements().filter((a) => a.id !== item.id));
+  notify();
+
+  try {
+    await deleteDoc(doc(db, 'announcements', item.id));
+    setLocalDeletedIds(getLocalDeletedIds().filter((x) => x !== item.id));
+    dispatchAnnouncementsChange();
+    return { synced: true };
+  } catch (err) {
+    setLocalDeletedIds([...getLocalDeletedIds(), item.id]);
+    dispatchAnnouncementsChange();
+    return { synced: false, error: err?.code || err?.message || 'sync-failed' };
+  }
 }
 
 /* Toggle flag for review across any record (registration, user, or query) */

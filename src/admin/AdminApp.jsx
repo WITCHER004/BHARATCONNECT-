@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, Component } from 'react';
 import {
   LayoutDashboard, ClipboardCheck, Users, LogIn, Search, ExternalLink, Lock, Unlock, Check, X,
-  Download, ArrowUpRight, Undo2, Database, LogOut, Activity, Menu, BellRing,
+  Download, ArrowUpRight, Undo2, Database, LogOut, Activity, Menu, BellRing, Megaphone,
   HelpCircle, MessageSquare, Flag, Copy, AlertCircle, Mail, Phone, Building2, UserCheck, CheckCircle2,
   ShieldCheck, FileText, Trash2, Sparkles, Clock, Eye, EyeOff, Send, Code, Rocket,
 } from 'lucide-react';
@@ -15,9 +15,11 @@ import { onAuthStateChanged, signInWithPopup, signInWithEmailAndPassword, Google
 import { auth } from '../firebase';
 import AuthForm from '../auth/AuthForm';
 import {
-  listRegistrations, listRegisteredUsers, listQueries, listTermsConsents, listLogins, decide, toggleFlag, updateQueryStatus, deleteRecord,
+  listRegistrations, listRegisteredUsers, listQueries, listTermsConsents, listLogins, listAnnouncements,
+  decide, toggleFlag, updateQueryStatus, deleteRecord,
   subscribe, loadError, isAdminAccount, TYPES, TYPE_ORDER, STATUS,
 } from '../data/registry';
+import AnnouncementsDesk from './AnnouncementsDesk';
 import {
   Counter, StatusBadge, TypeTag, Legend, DailyBars, Donut, StatusSplit, RankBars, Sparkline,
   timeAgo, lastNDays, sameDay, QUERY_STATUS
@@ -36,6 +38,7 @@ const VIEWS = [
   { id: 'startup', label: 'Startup Registrations', icon: Rocket },
   { id: 'aimf', label: 'AIMF Registrations', icon: Sparkles },
   { id: 'dpiit', label: 'DPIIT Registrations', icon: Building2 },
+  { id: 'announcements', label: 'Announcements', icon: Megaphone },
   { id: 'users', label: 'Registered Users', icon: Users },
   { id: 'queries', label: 'Query Desk', icon: HelpCircle },
   { id: 'terms', label: 'Terms & Conditions', icon: ShieldCheck },
@@ -52,6 +55,7 @@ function useRegistry(includeSamples, enabled) {
     queries: listQueries({ includeSamples }),
     consents: listTermsConsents({ includeSamples }),
     logins: listLogins({ includeSamples }),
+    announcements: listAnnouncements({ includeDrafts: true, includeArchived: true }),
   }), [includeSamples]);
   const [data, setData] = useState(read);
   const [pulse, setPulse] = useState(0);
@@ -323,7 +327,7 @@ function AdminAppInner() {
   });
   const [menuOpen, setMenuOpen] = useState(false);
   const [selected, setSelected] = useState(null);
-  const { registrations, users = [], queries = [], consents = [], logins, pulse, error: dataError } = useRegistry(showSamples, unlocked);
+  const { registrations, users = [], queries = [], consents = [], logins, announcements = [], pulse, error: dataError } = useRegistry(showSamples, unlocked);
 
   useEffect(() => {
     try { localStorage.setItem(SAMPLES_KEY, showSamples ? '1' : '0'); } catch { /* storage unavailable */ }
@@ -367,6 +371,7 @@ function AdminAppInner() {
   const openQueriesCount = (queries || []).filter((q) => q && (q.status === 'received' || q.status === 'in-progress')).length;
   const flaggedQueriesCount = (queries || []).filter((q) => q && q.flagged).length;
   const totalFlaggedCount = flaggedUsersCount + flaggedQueriesCount;
+  const liveAnnouncementsCount = (announcements || []).filter((a) => a && a.published && !a.archived).length;
 
   const liveCount = (registrations || []).filter((r) => r && r.source === 'live').length + (logins || []).filter((l) => l && l.source === 'live').length;
   const current = VIEWS.find((v) => v.id === view) || VIEWS[0];
@@ -420,6 +425,14 @@ function AdminAppInner() {
                 {dpiitPendingCount > 0 ? dpiitPendingCount : dpiitList.length}
               </span>
             )}
+            {v.id === 'announcements' && (
+              <span
+                className="ml-auto min-w-6 h-6 px-1.5 rounded-full bg-surface-3 border border-line text-gold-text text-xs font-semibold flex items-center justify-center tabular-nums"
+                title={`${liveAnnouncementsCount} live portal announcements`}
+              >
+                {liveAnnouncementsCount}
+              </span>
+            )}
             {v.id === 'users' && flaggedUsersCount > 0 && (
               <span className="ml-auto flex items-center gap-1 text-[11px] text-[#FAB219] bg-[#FAB219]/15 px-2 py-0.5 rounded-full font-mono">
                 <Flag className="w-3 h-3 fill-[#FAB219]" /> {flaggedUsersCount}
@@ -468,10 +481,10 @@ function AdminAppInner() {
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[256px_1fr]">
       {/* sidebar */}
-      <aside className="hidden lg:flex flex-col gap-6 p-5 border-r border-line bg-surface-0 sticky top-0 h-screen">
+      <aside className="hidden lg:flex flex-col gap-5 p-5 border-r border-line bg-surface-0 sticky top-0 h-screen overflow-y-auto">
         <Brand />
         {nav}
-        <div className="mt-auto flex flex-col gap-3">
+        <div className="mt-auto flex flex-col gap-3 pt-2">
           {sourceCard}
           <button
             onClick={() => signOut(auth)}
@@ -536,6 +549,7 @@ function AdminAppInner() {
                 queries={queries}
                 consents={consents}
                 logins={logins}
+                announcements={announcements}
                 onOpen={setSelected}
                 go={go}
               />
@@ -570,6 +584,9 @@ function AdminAppInner() {
                 onOpen={setSelected}
                 onToggleFlag={handleToggleFlag}
               />
+            )}
+            {view === 'announcements' && (
+              <AnnouncementsDesk announcements={announcements} />
             )}
             {view === 'users' && (
               <RegisteredUsers
@@ -663,7 +680,7 @@ function Card({ title, action, children, className = '' }) {
 
 /* ── Overview ─────────────────────────────────────────── */
 
-export function Overview({ registrations = [], users = [], queries = [], consents = [], logins = [], onOpen, go }) {
+export function Overview({ registrations = [], users = [], queries = [], consents = [], logins = [], announcements = [], onOpen, go }) {
   const approvable = (registrations || []).filter((r) => r && TYPES[r.type]?.approvable);
   const pending = approvable.filter((r) => r && r.status === 'pending').length;
   const approved = approvable.filter((r) => r && r.status === 'approved').length;
@@ -698,12 +715,15 @@ export function Overview({ registrations = [], users = [], queries = [], consent
   const aimfPending = aimfList.filter((r) => r && r.status === 'pending').length;
   const dpiitList = (registrations || []).filter((r) => r && r.type === 'dpiit');
   const dpiitPending = dpiitList.filter((r) => r && r.status === 'pending').length;
+  const liveAnnouncements = (announcements || []).filter((a) => a && a.published && !a.archived).length;
+  const draftAnnouncements = (announcements || []).filter((a) => a && !a.published && !a.archived).length;
 
   const tiles = [
     { label: 'Registered Users', value: users.length, caption: `${approvable.length} conclave accreditations`, spark: regSpark, onClick: () => go('users') },
     { label: 'Awaiting review', value: pending, caption: pending ? 'need a decision' : 'queue is clear', accent: '#FAB219', onClick: () => go('approvals') },
     { label: 'Atal Innovation Mission Forum', value: aimfList.length, caption: aimfPending ? `${aimfPending} pending review` : 'AIMF registrations', accent: aimfPending ? '#FAB219' : undefined, onClick: () => go('aimf') },
     { label: 'DPIIT Startup Program', value: dpiitList.length, caption: dpiitPending ? `${dpiitPending} pending review` : 'DPIIT registrations', accent: dpiitPending ? '#FAB219' : undefined, onClick: () => go('dpiit') },
+    { label: 'Portal Announcements', value: liveAnnouncements, caption: draftAnnouncements ? `${draftAnnouncements} draft${draftAnnouncements === 1 ? '' : 's'} saved` : 'AIMF · DPIIT · Startups', accent: '#D9B36A', onClick: () => go('announcements') },
     { label: 'Query Desk', value: openQueries, suffix: ` / ${queries.length}`, caption: `${openQueries} inquiries pending response`, onClick: () => go('queries'), accent: openQueries ? '#FAB219' : undefined },
     { label: 'Terms & Conditions', value: agreedConsents, suffix: ` / ${consents.length}`, caption: `${disagreedConsents} disagreements logged`, onClick: () => go('terms'), accent: disagreedConsents ? '#D03B3B' : '#0CA30C' },
     { label: 'Flagged for review', value: flaggedCount, caption: flaggedCount ? 'requires administrative attention' : 'no flagged items', accent: flaggedCount ? '#FAB219' : undefined, onClick: () => go('users') },

@@ -156,3 +156,40 @@ test('dpiit startup program registration uses BC.DPIIT-00001 ref and requires ac
   bAnon.set(doc(asAnon('anon1'), 'registrations', 'BC.DPIIT-00002'), { ...payload, uid: 'anon1', ref: 'BC.DPIIT-00002' });
   await assertFails(bAnon.commit());
 });
+
+test('announcements: public reads published only, admins manage AIMF/DPIIT/Startups announcements', async () => {
+  const ann = {
+    id: 'BC-ANN-1',
+    title: 'AIMF & DPIIT Briefing',
+    summary: 'All accredited founders report at 09:00 IST.',
+    details: '',
+    category: 'Protocol & VIP',
+    priority: 'High Priority',
+    dateLabel: '12 Dec 2026',
+    portals: ['aimf', 'dpiit', 'startups'],
+    showOnHome: true,
+    pinned: true,
+    published: true,
+    archived: false,
+    actionText: '',
+    actionTab: '',
+    actionUrl: '',
+    createdBy: 'boss@example.com',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  await assertFails(setDoc(doc(asUser('alice'), 'announcements/BC-ANN-1'), ann));
+  await assertFails(setDoc(doc(asAdmin(), 'announcements/BC-ANN-BAD'), { ...ann, portals: ['invalid-portal'] }));
+  await assertSucceeds(setDoc(doc(asAdmin(), 'announcements/BC-ANN-1'), ann));
+
+  await assertSucceeds(setDoc(doc(asAdmin(), 'announcements/BC-ANN-DRAFT'), {
+    ...ann,
+    id: 'BC-ANN-DRAFT',
+    published: false,
+  }));
+
+  await assertSucceeds(getDocs(query(collection(asNobody(), 'announcements'), where('published', '==', true))));
+  await assertFails(getDoc(doc(asNobody(), 'announcements/BC-ANN-DRAFT')));
+  await assertSucceeds(getDocs(collection(asAdmin(), 'announcements')));
+});

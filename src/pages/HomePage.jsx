@@ -6,6 +6,7 @@ import DealMatchmakerSimulator from '../components/DealMatchmakerSimulator';
 import SectorWheel from '../components/SectorWheel';
 import ChamberTarot from '../components/ChamberTarot';
 import BharatConnectChronicle from '../components/BharatConnectChronicle';
+import PortalAnnouncementsSection from '../components/PortalAnnouncementsSection';
 import {
   EXECUTIVE_METRICS,
   STRATEGIC_VERTICALS,
@@ -439,6 +440,9 @@ export default function HomePage({ onNavigate, onOpenRegister }) {
           </div>
         </div>
       </section>
+
+      {/* Official Portal Announcements (AIMF, DPIIT, Startups) */}
+      <PortalAnnouncementsSection onNavigate={onNavigate} />
 
       {/* Registration: startups, event and business summit collaboration */}
       <section id="registration" className="theme-ivory !bg-white py-20 sm:py-24 scroll-mt-24">

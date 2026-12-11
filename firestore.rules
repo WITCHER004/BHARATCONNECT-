@@ -11,6 +11,7 @@ rules_version = '2';
     counters/{code}         last reference number for DGO, SEO, CBC and QRY
     logins/{autoId}         sign-in / sign-up / sign-out log shown in the admin panel
     startupDirectory/{ref}  public card of each APPROVED startup (the Startups page)
+    announcements/{id}      portal & main-site announcements published by admins for AIMF, DPIIT, and Startups
     admins/{email}          who may open the admin panel; added by hand in the Firebase console,
                             one document per admin, named with their email in lower case
 
@@ -231,6 +232,49 @@ service cloud.firestore {
             || (str(request.resource.data.website, 300) && request.resource.data.website.matches('^https?://.+')))
         && optStr(request.resource.data, 'pitch', 1000)
         && optStr(request.resource.data, 'ref', 40);
+      allow delete: if isAdmin();
+    }
+
+    // ── Portal announcements (AIMF, DPIIT, Startups, Main Portal) ─
+
+    function validAnnouncement(d) {
+      return d.keys().hasOnly([
+          'id', 'title', 'summary', 'details', 'category', 'priority',
+          'portals', 'showOnHome', 'pinned', 'published', 'archived',
+          'actionText', 'actionTab', 'actionUrl',
+          'createdAt', 'updatedAt', 'createdBy', 'dateLabel'
+        ])
+        && filled(d.title, 240)
+        && filled(d.summary, 3000)
+        && optStr(d, 'id', 80)
+        && optStr(d, 'details', 3000)
+        && optStr(d, 'category', 80)
+        && optStr(d, 'priority', 60)
+        && optStr(d, 'dateLabel', 60)
+        && optStr(d, 'actionText', 100)
+        && optStr(d, 'actionTab', 40)
+        && (!('actionUrl' in d) || d.actionUrl == ''
+            || (str(d.actionUrl, 500) && d.actionUrl.matches('^https?://.+')))
+        && optStr(d, 'createdBy', 254)
+        && d.portals is list
+        && d.portals.size() >= 1
+        && d.portals.size() <= 3
+        && d.portals.hasOnly(['aimf', 'dpiit', 'startups'])
+        && d.published is bool
+        && optBool(d, 'archived')
+        && optBool(d, 'showOnHome')
+        && optBool(d, 'pinned');
+    }
+
+    match /announcements/{announcementId} {
+      // Public visitors read published announcements; admins read all (including drafts)
+      allow read: if isAdmin() || resource.data.published == true;
+      allow create: if isAdmin() && validAnnouncement(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin() && validAnnouncement(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
       allow delete: if isAdmin();
     }
 
