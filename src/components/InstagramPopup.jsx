@@ -21,7 +21,7 @@ export default function InstagramPopup() {
   return (
     <nav
       aria-label="Bharat Connect on social media"
-      className="fixed left-3 sm:left-5 z-40 flex flex-col gap-2"
+      className="fixed left-3 sm:left-5 z-40 flex flex-col gap-2.5"
       style={{ bottom: 'max(1rem, calc(env(safe-area-inset-bottom) + 0.5rem))' }}
     >
       {LINKS.map(({ href, label, Icon, hoverClass }) => (
@@ -32,9 +32,9 @@ export default function InstagramPopup() {
           rel="noopener noreferrer"
           aria-label={label}
           title={label}
-          className={`w-10 h-10 rounded-full bg-surface-0/90 backdrop-blur-sm border border-line-strong flex items-center justify-center transition-all duration-150 hover:scale-105 [-webkit-tap-highlight-color:transparent] ${hoverClass}`}
+          className={`w-12 h-12 rounded-full bg-surface-0/90 backdrop-blur-sm border border-line-strong flex items-center justify-center transition-all duration-150 hover:scale-105 [-webkit-tap-highlight-color:transparent] ${hoverClass}`}
         >
-          <Icon className="w-[18px] h-[18px]" />
+          <Icon className="w-7 h-7" />
         </a>
       ))}
     </nav>
