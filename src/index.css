@@ -307,6 +307,7 @@ a,
   transform: rotate(0deg) translateY(-2px);
 }
 
+.news-paper,
 .news-clip {
   --ink: #161412;
   --ink-2: #3d3832;
@@ -318,6 +319,9 @@ a,
     radial-gradient(ellipse at 15% 10%, rgb(255 255 255 / 0.55), transparent 55%),
     radial-gradient(ellipse at 90% 95%, rgb(150 120 70 / 0.16), transparent 60%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.25 0 0 0 0 0.18 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.news-clip {
   clip-path: polygon(0.00% 2.3px, 2.78% 1.1px, 5.56% 4.6px, 8.33% 0.5px, 11.11% 3.8px, 13.89% 2.6px, 16.67% 0.4px, 19.44% 3.6px, 22.22% 0.3px, 25.00% 3.0px, 27.78% 0.5px, 30.56% 0.6px, 33.33% 3.0px, 36.11% 5.8px, 38.89% 0.9px, 41.67% 1.6px, 44.44% 4.4px, 47.22% 6.6px, 50.00% 4.0px, 52.78% 2.8px, 55.56% 6.8px, 58.33% 0.3px, 61.11% 6.0px, 63.89% 2.0px, 66.67% 1.0px, 69.44% 0.8px, 72.22% 2.2px, 75.00% 5.7px, 77.78% 1.3px, 80.56% 4.1px, 83.33% 4.5px, 86.11% 2.6px, 88.89% 3.8px, 91.67% 0.4px, 94.44% 0.4px, 97.22% 1.4px, 100.00% 4.8px, 100.00% calc(100% - 3.4px), 97.22% calc(100% - 2.5px), 94.44% calc(100% - 4.7px), 91.67% calc(100% - 3.6px), 88.89% calc(100% - 2.4px), 86.11% calc(100% - 6.4px), 83.33% calc(100% - 5.6px), 80.56% calc(100% - 2.0px), 77.78% calc(100% - 4.6px), 75.00% calc(100% - 4.2px), 72.22% calc(100% - 7.0px), 69.44% calc(100% - 5.8px), 66.67% calc(100% - 2.3px), 63.89% calc(100% - 7.8px), 61.11% calc(100% - 0.9px), 58.33% calc(100% - 3.3px), 55.56% calc(100% - 6.1px), 52.78% calc(100% - 1.2px), 50.00% calc(100% - 3.9px), 47.22% calc(100% - 0.3px), 44.44% calc(100% - 5.3px), 41.67% calc(100% - 6.1px), 38.89% calc(100% - 4.6px), 36.11% calc(100% - 7.0px), 33.33% calc(100% - 2.5px), 30.56% calc(100% - 5.6px), 27.78% calc(100% - 4.8px), 25.00% calc(100% - 4.6px), 22.22% calc(100% - 3.6px), 19.44% calc(100% - 6.7px), 16.67% calc(100% - 7.6px), 13.89% calc(100% - 3.8px), 11.11% calc(100% - 5.3px), 8.33% calc(100% - 0.5px), 5.56% calc(100% - 5.6px), 2.78% calc(100% - 5.2px), 0.00% calc(100% - 7.9px));
 }
 

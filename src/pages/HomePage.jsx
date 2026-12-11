@@ -5,6 +5,7 @@ import AnimatedCounter from '../components/AnimatedCounter';
 import DealMatchmakerSimulator from '../components/DealMatchmakerSimulator';
 import SectorWheel from '../components/SectorWheel';
 import ChamberTarot from '../components/ChamberTarot';
+import BharatConnectChronicle from '../components/BharatConnectChronicle';
 import {
   EXECUTIVE_METRICS,
   STRATEGIC_VERTICALS,
@@ -662,103 +663,7 @@ export default function HomePage({ onNavigate, onOpenRegister }) {
           </dl>
 
           {/* Newspaper clipping */}
-          <div className="mt-12 news-clip-shadow relative">
-            {/* push pin holding the clipping to the board */}
-            <svg
-              className="absolute z-10 left-2 sm:left-7 -top-4 w-11 h-12 pointer-events-none"
-              viewBox="0 0 44 48"
-              aria-hidden="true"
-            >
-              <defs>
-                <radialGradient id="pin-head" cx="35%" cy="30%" r="70%">
-                  <stop offset="0%" stopColor="#ff8a7a" />
-                  <stop offset="45%" stopColor="#d7261b" />
-                  <stop offset="100%" stopColor="#7a0f0a" />
-                </radialGradient>
-                <linearGradient id="pin-needle" x1="0" x2="1">
-                  <stop offset="0%" stopColor="#8d8d8d" />
-                  <stop offset="50%" stopColor="#e6e6e6" />
-                  <stop offset="100%" stopColor="#6d6d6d" />
-                </linearGradient>
-              </defs>
-              {/* pin's shadow on the paper */}
-              <ellipse cx="27" cy="36" rx="11" ry="4" fill="rgba(0,0,0,0.28)" />
-              {/* needle going into the paper */}
-              <path d="M20.5 26 L22 39 L23.5 26 Z" fill="url(#pin-needle)" />
-              {/* collar */}
-              <ellipse cx="22" cy="25" rx="7" ry="2.6" fill="#8e140d" />
-              <path d="M16 18 Q22 21 28 18 L27 25 Q22 27.5 17 25 Z" fill="#b51d14" />
-              {/* head */}
-              <circle cx="22" cy="13" r="11" fill="url(#pin-head)" />
-              <ellipse cx="18" cy="8.5" rx="3.6" ry="2.4" fill="rgba(255,255,255,0.55)" transform="rotate(-25 18 8.5)" />
-            </svg>
-            <article className="news-clip px-4 py-6 sm:px-9 sm:py-9">
-              {/* masthead */}
-              <header>
-                <div className="flex items-end justify-between gap-4 text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-[var(--ink-2)]">
-                  <span className="hidden sm:block w-40">Summit Edition</span>
-                  <p className="news-masthead flex-1 text-center text-[20px] xs:text-[26px] sm:text-[38px] md:text-[46px] normal-case tracking-normal text-[var(--ink)] leading-tight">
-                    The Bharat Connect Chronicle
-                  </p>
-                  <span className="hidden sm:block w-40 text-right">Vol. I · No. 2026</span>
-                </div>
-                <div className="mt-3 news-rule-double" />
-                <div className="py-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[10px] sm:text-[11px] uppercase tracking-[0.14em] text-[var(--ink-2)] border-b border-[var(--rule)]">
-                  <span>New Delhi · Yashobhoomi</span>
-                  <span className="hidden md:inline">CEPA and Bilateral Investment Treaty Framework</span>
-                  <span>December 2026</span>
-                </div>
-              </header>
-
-              <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-0">
-                {/* lead story */}
-                <div className="lg:col-span-8 lg:pr-8">
-                  <p className="text-[11px] uppercase tracking-[0.16em] font-bold">Trade &amp; Diplomacy</p>
-                  <h3 className="mt-2 text-[30px] sm:text-[42px] font-bold leading-[1.05] tracking-[-0.01em]">
-                    From Diplomatic Accords to Bankable Deals
-                  </h3>
-                  <p className="mt-3 text-[17px] sm:text-[19px] italic leading-snug text-[var(--ink-2)]">
-                    With India-UAE commerce past $85 billion, the summit widens the corridor to the Gulf, North Africa
-                    and the Levant.
-                  </p>
-                  <p className="mt-4 pb-3 text-[11px] uppercase tracking-[0.14em] border-b border-[var(--rule)]/30">
-                    By the Bharat Connect Desk
-                  </p>
-                  <p className="news-columns news-dropcap mt-4 sm:columns-2 text-[15px] leading-[1.55]">
-                    The India-UAE CEPA has taken bilateral commerce past $85B. Bharat Connect 2026 extends that platform
-                    to the wider GCC, North Africa and the Levant: cross-border supply chains, critical mineral offtakes
-                    and infrastructure co-investment.
-                  </p>
-                </div>
-
-                {/* sidebar */}
-                <aside className="lg:col-span-4 lg:pl-8 lg:border-l border-t lg:border-t-0 border-[var(--rule)]/40 pt-6 lg:pt-0 flex flex-col">
-                  <div className="text-center border-y-2 border-[var(--rule)] py-4">
-                    <p className="text-[56px] font-bold leading-none tracking-[-0.02em]">$85B</p>
-                    <p className="mt-2 text-[13px] italic text-[var(--ink-2)]">India-UAE bilateral commerce under CEPA</p>
-                  </div>
-
-                  <p className="mt-5 text-[11px] uppercase tracking-[0.16em] font-bold">Inside</p>
-                  <ul className="mt-2 text-[15px] divide-y divide-[var(--rule)]/25">
-                    <li>
-                      <button onClick={() => onNavigate('schedule')} className="news-link w-full flex items-baseline gap-2 py-2.5 text-left">
-                        <span>The two-day programme</span>
-                        <span className="flex-1 border-b border-dotted border-[var(--rule)]/50 translate-y-[-3px]" aria-hidden="true" />
-                        <span aria-hidden="true">→</span>
-                      </button>
-                    </li>
-                    <li>
-                      <button onClick={() => onNavigate('exhibition')} className="news-link w-full flex items-baseline gap-2 py-2.5 text-left">
-                        <span>Exhibition stall packages</span>
-                        <span className="flex-1 border-b border-dotted border-[var(--rule)]/50 translate-y-[-3px]" aria-hidden="true" />
-                        <span aria-hidden="true">→</span>
-                      </button>
-                    </li>
-                  </ul>
-                </aside>
-              </div>
-            </article>
-          </div>
+          <BharatConnectChronicle onNavigate={onNavigate} />
         </div>
       </section>
 
