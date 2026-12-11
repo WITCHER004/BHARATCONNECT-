@@ -873,8 +873,10 @@ function SearchBox({ value, onChange, placeholder = 'Search name, company, ID…
 const matches = (r, q) => {
   if (!q) return true;
   const s = q.trim().toLowerCase();
-  return [r.name, r.email, r.id, r.ref, r.organisation, r.organization, r.country, r.category, r.subject]
-    .some((v) => v && String(v).toLowerCase().includes(s));
+  return [
+    r.name, r.email, r.id, r.ref, r.organisation, r.organization, r.country,
+    r.category, r.subject, r.sector, r.detail, r.website, r.profile?.website,
+  ].some((v) => v && String(v).toLowerCase().includes(s));
 };
 
 function Approvals({ registrations, onOpen, onToggleFlag }) {
@@ -1977,10 +1979,16 @@ function TermsConsentDesk({ consents = [], onOpen }) {
 
 /* ── AIMF Registrations Desk ──────────────────────────── */
 
+const getWebsiteUrl = (r) => r?.website || r?.profile?.website || r?.details?.website || '';
+const normalizeWebsiteHref = (url) => (url ? (/^https?:\/\//i.test(url) ? url : `https://${url}`) : '');
+
 function toAimfCsv(rows) {
-  const cols = ['id', 'status', 'name', 'email', 'organisation', 'country', 'detail', 'sector', 'submittedAt', 'decidedAt', 'flagged', 'source'];
+  const cols = ['id', 'status', 'name', 'email', 'organisation', 'country', 'detail', 'sector', 'website', 'submittedAt', 'decidedAt', 'flagged', 'source'];
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  return [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
+  return [
+    cols.join(','),
+    ...rows.map((r) => cols.map((c) => esc(c === 'website' ? getWebsiteUrl(r) : r[c])).join(',')),
+  ].join('\n');
 }
 
 function AimfEmailModal({ recipients, onClose }) {
@@ -2321,7 +2329,7 @@ const PORTAL_DESK_CONFIG = {
     totalLabel: 'Total Startup Applications',
     idCol: 'Registration ID',
     orgCol: 'Startup / Entity',
-    detailCol: 'Brand / Sector',
+    detailCol: 'Sector / Brand',
     defaultDetail: 'Startup Showcase',
     csvPrefix: 'bharat-connect-startup-registrations',
     noun: 'Startup',
@@ -2331,6 +2339,7 @@ const PORTAL_DESK_CONFIG = {
     emailLabel: (count) => `Email Startups (${count})`,
     emailTitle: (count) => (count ? `Open Gmail compose for ${count} active startup${count === 1 ? '' : 's'}` : 'No active startup emails'),
     useAimfModal: false,
+    showWebsite: true,
   },
 };
 
@@ -2472,13 +2481,14 @@ function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag }
       {/* Portal Registrations Table */}
       <div className="rounded-2xl border border-line bg-surface-2 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[800px]">
+          <table className={`w-full text-sm ${config.showWebsite ? 'min-w-[940px]' : 'min-w-[800px]'}`}>
             <thead>
               <tr className="text-left text-xs text-fg-3 border-b border-line bg-surface-1/40">
                 <th className="font-medium px-4 py-3">{config.idCol}</th>
                 <th className="font-medium px-4 py-3">Applicant / Delegate</th>
                 <th className="font-medium px-3 py-3">{config.orgCol}</th>
                 <th className="font-medium px-3 py-3">{config.detailCol}</th>
+                {config.showWebsite && <th className="font-medium px-3 py-3">Website</th>}
                 <th className="font-medium px-3 py-3">Country</th>
                 <th className="font-medium px-3 py-3">Submitted</th>
                 <th className="font-medium px-3 py-3">Status</th>
@@ -2486,7 +2496,13 @@ function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag }
               </tr>
             </thead>
             <tbody>
-              {rows.slice(0, 200).map((r, i) => (
+              {rows.slice(0, 200).map((r, i) => {
+                const rawWebsite = getWebsiteUrl(r);
+                const websiteHref = normalizeWebsiteHref(rawWebsite);
+                const detailText = r.detail && r.sector && r.detail !== r.sector
+                  ? `${r.detail} · ${r.sector}`
+                  : (r.sector || r.detail || config.defaultDetail);
+                return (
                 <tr
                   key={r.id}
                   onClick={() => onOpen(r.id)}
@@ -2500,10 +2516,28 @@ function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag }
                   </td>
                   <td className="px-4 py-3">
                     <span className="block text-fg font-medium">{r.name || '—'} {r.source === 'sample' && <SampleTag />}</span>
-                    <span className="block text-xs text-fg-3">{r.email}</span>
+                    {r.email && <span className="block text-xs text-fg-3">{r.email}</span>}
                   </td>
                   <td className="px-3 py-3 text-fg-2 font-medium">{r.organisation || '—'}</td>
-                  <td className="px-3 py-3 text-xs text-fg-3">{r.detail || r.sector || config.defaultDetail}</td>
+                  <td className="px-3 py-3 text-xs text-fg-3">{detailText}</td>
+                  {config.showWebsite && (
+                    <td className="px-3 py-3 text-xs">
+                      {websiteHref ? (
+                        <a
+                          href={websiteHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 text-gold-text hover:text-fg underline underline-offset-2 whitespace-nowrap"
+                        >
+                          {rawWebsite}
+                          <ExternalLink className="w-3 h-3 shrink-0" strokeWidth={1.5} />
+                        </a>
+                      ) : (
+                        <span className="text-fg-3">—</span>
+                      )}
+                    </td>
+                  )}
                   <td className="px-3 py-3 text-fg-2">{r.country || '—'}</td>
                   <td className="px-3 py-3 text-fg-3 whitespace-nowrap">{timeAgo(r.submittedAt)}</td>
                   <td className="px-3 py-3"><StatusBadge status={r.status} /></td>
@@ -2552,7 +2586,8 @@ function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag }
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -2757,7 +2792,7 @@ function SignIns({ logins, registrations }) {
   const days = lastNDays(14);
   const people = new Set(logins.map((l) => l.email)).size;
   const signUps = logins.filter((l) => l.action === 'sign-up').length;
-  const registeredEmails = new Set(registrations.map((r) => (r.email || '').toLowerCase()));
+  const registeredEmails = new Set(registrations.map((r) => (r.email || '').toLowerCase()).filter(Boolean));
   const converted = [...new Set(logins.map((l) => (l.email || '').toLowerCase()))].filter((e) => registeredEmails.has(e)).length;
   const rows = logins.filter((l) => !q || [l.name, l.email].some((v) => v && v.toLowerCase().includes(q.toLowerCase())));
 
@@ -2846,7 +2881,7 @@ function SignIns({ logins, registrations }) {
 
 const FIELD_LABELS = {
   id: 'Reference / ID', email: 'Email', phone: 'Phone', organisation: 'Organisation', organization: 'Organisation',
-  designation: 'Designation', country: 'Country', detail: 'Category / Track', sector: 'Sector',
+  designation: 'Designation', country: 'Country', detail: 'Category / Track', sector: 'Sector', website: 'Website',
   dealSize: 'Deal size', payment: 'Payment', message: 'Message', b2b: 'B2B deal rooms', visaLetter: 'Visa letter',
   category: 'Inquiry Category', dept: 'Department', subject: 'Subject', urgent: 'Urgent Protocol',
 };
@@ -3007,7 +3042,19 @@ export function Drawer({ record, onClose, onToggleFlag, onUpdateStatus }) {
               <div key={k} className="py-2.5 grid grid-cols-[120px_1fr] gap-3 text-sm">
                 <dt className="text-fg-3">{FIELD_LABELS[k]}</dt>
                 <dd className={`text-fg break-words ${k === 'id' ? 'font-mono text-xs pt-0.5 text-gold-text' : ''}`}>
-                  {typeof r[k] === 'boolean' ? (r[k] ? 'Yes' : 'No') : String(r[k])}
+                  {k === 'website' ? (
+                    <a
+                      href={normalizeWebsiteHref(String(r[k]))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-gold-text hover:text-fg underline underline-offset-2"
+                    >
+                      {String(r[k])}
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+                    </a>
+                  ) : (
+                    typeof r[k] === 'boolean' ? (r[k] ? 'Yes' : 'No') : String(r[k])
+                  )}
                 </dd>
               </div>
             ))}

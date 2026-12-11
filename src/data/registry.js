@@ -392,6 +392,7 @@ export function watchMyDpiitAccreditations(user, cb) {
 
 // Local flag overrides so review flags persist instantly even for sample records
 const LOCAL_FLAGS_KEY = 'babc_admin_flags';
+const LOCAL_REG_DECISIONS_KEY = 'babc_seeded_reg_decisions';
 function getLocalFlags() {
   try { return JSON.parse(localStorage.getItem(LOCAL_FLAGS_KEY) || '{}'); } catch { return {}; }
 }
@@ -402,6 +403,107 @@ function setLocalFlag(id, flagged) {
     else delete flags[id];
     localStorage.setItem(LOCAL_FLAGS_KEY, JSON.stringify(flags));
   } catch { /* storage unavailable */ }
+}
+function getLocalRegDecisions() {
+  try { return JSON.parse(localStorage.getItem(LOCAL_REG_DECISIONS_KEY) || '{}'); } catch { return {}; }
+}
+function setLocalRegDecision(id, decision) {
+  try {
+    const decisions = getLocalRegDecisions();
+    decisions[id] = decision;
+    localStorage.setItem(LOCAL_REG_DECISIONS_KEY, JSON.stringify(decisions));
+  } catch { /* storage unavailable */ }
+}
+
+const SEEDED_STARTUPS = [
+  {
+    id: 'BMF.BC-SU0001',
+    organisation: 'Veda Cloud.AI',
+    sector: 'Deep Tech',
+    name: 'Mr. Vikram Khanna',
+    website: 'https://vedacloud.ai',
+    submittedAt: '2026-12-11T09:06:00.000Z',
+  },
+  {
+    id: 'BMF.BC-SU0006',
+    organisation: 'Crego',
+    sector: 'FinTech IT services',
+    name: 'Mr Daman Kohli',
+    website: 'https://crego.ai',
+    submittedAt: '2026-12-11T09:05:00.000Z',
+  },
+  {
+    id: 'BMF.BC-SU0007',
+    organisation: 'Cohoma Coffee',
+    sector: 'Consumer Retail / Coffee M/C Manufacturing',
+    name: 'Mr. Paritosh Birla',
+    website: 'www.cohomacoffee.com',
+    submittedAt: '2026-12-11T09:04:00.000Z',
+  },
+  {
+    id: 'BMF.BC-SU0009',
+    organisation: 'MyCelium Dynamics',
+    sector: 'Deep Tech',
+    name: 'Mr. Sooryaansh Shrivastav',
+    website: 'myceliumdynamics.com',
+    submittedAt: '2026-12-11T09:03:00.000Z',
+  },
+  {
+    id: 'BMF.BC-SU0000',
+    organisation: 'Athenian Tech',
+    sector: 'Deep Tech',
+    name: 'Mr. Kanishk Gaur',
+    website: 'atheniantech.com',
+    submittedAt: '2026-12-11T09:02:00.000Z',
+  },
+  {
+    id: 'BMF.BC-SU0008',
+    organisation: '91 Trucks',
+    sector: 'Logistics',
+    name: 'Mr. Vimal Vashney',
+    website: 'www.91trucks.com',
+    submittedAt: '2026-12-11T09:01:00.000Z',
+  },
+];
+
+const SEEDED_STARTUP_IDS = new Set(SEEDED_STARTUPS.map((s) => s.id));
+
+function buildSeededStartups(flags = getLocalFlags(), decisions = getLocalRegDecisions()) {
+  return SEEDED_STARTUPS.map((s) => {
+    const override = decisions[s.id];
+    const status = override?.status && STATUS[override.status] ? override.status : 'approved';
+    const decidedAt = override ? override.decidedAt : s.submittedAt;
+    return {
+      id: s.id,
+      ref: s.id,
+      type: 'startup',
+      name: s.name,
+      email: '',
+      organisation: s.organisation,
+      country: 'India',
+      detail: s.sector,
+      sector: s.sector,
+      website: s.website,
+      profile: {
+        brand: s.organisation,
+        sectors: [s.sector],
+        website: s.website,
+      },
+      details: {
+        registrationId: s.id,
+        startupName: s.organisation,
+        sector: s.sector,
+        founderName: s.name,
+        website: s.website,
+      },
+      status,
+      note: override?.note || '',
+      flagged: flags[s.id] !== undefined ? flags[s.id] : false,
+      submittedAt: s.submittedAt,
+      decidedAt,
+      source: 'registry',
+    };
+  });
 }
 
 // Local query persistence & status overrides so queries immediately sync to admin
@@ -541,19 +643,24 @@ export const loadError = () => lastError;
 
 export function listRegistrations({ includeSamples = false } = {}) {
   const flags = getLocalFlags();
+  const decisions = getLocalRegDecisions();
   const live = [...cache.registrations, ...cache.queries].map((r) => ({
     ...r,
     status: TYPES[r.type]?.approvable ? (STATUS[r.status] ? r.status : 'pending') : (r.status || 'received'),
     flagged: flags[r.id] !== undefined ? flags[r.id] : !!r.flagged,
     note: r.note || '',
   }));
-  const all = includeSamples ? [...live, ...sampleRegistrations()] : live;
+  const liveIds = new Set(live.map((r) => r.id));
+  const seeded = buildSeededStartups(flags, decisions).filter((r) => !liveIds.has(r.id));
+  const base = [...live, ...seeded];
+  const all = includeSamples ? [...base, ...sampleRegistrations()] : base;
   return all.sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt));
 }
 
 /* Dedicated list of registered users (delegates, startups, collaborations, panel applicants) */
 export function listRegisteredUsers({ includeSamples = false } = {}) {
   const flags = getLocalFlags();
+  const decisions = getLocalRegDecisions();
   const liveUsers = cache.registrations
     .filter((r) => r.type !== 'query')
     .map((r) => ({
@@ -563,9 +670,12 @@ export function listRegisteredUsers({ includeSamples = false } = {}) {
       status: STATUS[r.status] ? r.status : 'pending',
       note: r.note || '',
     }));
+  const liveIds = new Set(liveUsers.map((r) => r.id));
+  const seeded = buildSeededStartups(flags, decisions).filter((r) => !liveIds.has(r.id));
+  const base = [...liveUsers, ...seeded];
   const all = includeSamples
-    ? [...liveUsers, ...sampleRegistrations().filter((r) => r.type !== 'query')]
-    : liveUsers;
+    ? [...base, ...sampleRegistrations().filter((r) => r.type !== 'query')]
+    : base;
   return all.sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt));
 }
 
@@ -678,7 +788,9 @@ export async function toggleFlag(id, coll = 'registrations') {
   }
   notify();
 
-  if (id.startsWith('SAMPLE-')) return next;
+  if (id.startsWith('SAMPLE-') || (SEEDED_STARTUP_IDS.has(id) && !cache.registrations.some((x) => x.id === id))) {
+    return next;
+  }
 
   try {
     await updateDoc(doc(db, targetColl, id), {
@@ -727,7 +839,17 @@ export async function updateQueryStatus(id, status, note = '') {
 /* Approve, decline or reset a registration. Approving a startup lists it on the public Startups page. */
 export async function decide(id, status, note = '') {
   const r = cache.registrations.find((x) => x.id === id);
-  if (!r) return; // sample records are not stored anywhere
+  if (!r) {
+    if (SEEDED_STARTUP_IDS.has(id)) {
+      setLocalRegDecision(id, {
+        status,
+        note,
+        decidedAt: status === 'pending' ? null : new Date().toISOString(),
+      });
+      notify();
+    }
+    return; // sample records are not stored anywhere
+  }
   await updateDoc(doc(db, 'registrations', id), { status, note, decidedAt: serverTimestamp(), decidedBy: auth.currentUser?.uid || 'admin' });
   if (status !== r.status && (status === 'approved' || status === 'declined')) {
     sendEmail(r.email, decisionEmail({ ...r, ref: id, status, note }));
