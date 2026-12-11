@@ -213,14 +213,14 @@ export default function LoginPage({ onNavigate }) {
 
                       <button
                         onClick={() => onNavigate('register')}
-                        className={`${!aimfReg && !startupReg ? 'btn-primary' : 'btn-secondary'} !rounded-xl h-11 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer`}
+                        className={`${!aimfReg && !dpiitReg && !startupReg ? 'btn-primary' : 'btn-secondary'} !rounded-xl h-11 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer`}
                       >
                         <span>Access Delegate Pass Registration</span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
 
-                      {/* For users with no registration yet, show options to register either */}
-                      {!aimfReg && !startupReg && (
+                      {/* For users with no registration yet, show options to register */}
+                      {!aimfReg && !dpiitReg && !startupReg && (
                         <>
                           <button
                             onClick={() => onNavigate('startup')}

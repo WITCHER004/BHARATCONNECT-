@@ -104,7 +104,7 @@ function UserMenu({ onNavigate, isAdmin }) {
   );
 }
 
-function RegisterDropdown({ onNavigate, isStartupUser, isAimfUser, isAdmin }) {
+function RegisterDropdown({ onNavigate, isStartupUser, isAimfUser, isDpiitUser, isAdmin }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -190,7 +190,7 @@ function RegisterDropdown({ onNavigate, isStartupUser, isAimfUser, isAdmin }) {
               </div>
             </button>
 
-            {(!isAimfUser || isAdmin) && (
+            {((!isAimfUser && !isDpiitUser) || isAdmin) && (
               <button
                 type="button"
                 onClick={() => {
@@ -209,7 +209,7 @@ function RegisterDropdown({ onNavigate, isStartupUser, isAimfUser, isAdmin }) {
               </button>
             )}
 
-            {(!isStartupUser || isAdmin) && (
+            {((!isStartupUser && !isDpiitUser) || isAdmin) && (
               <button
                 type="button"
                 onClick={() => {
@@ -228,22 +228,24 @@ function RegisterDropdown({ onNavigate, isStartupUser, isAimfUser, isAdmin }) {
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                onNavigate('dpiit-register');
-              }}
-              className="w-full text-left p-2.5 rounded-xl hover:bg-surface-3 transition-colors cursor-pointer group flex items-start gap-2.5"
-            >
-              <span className="w-1.5 h-1.5 rotate-45 bg-gold-foil mt-1.5 shrink-0" />
-              <div>
-                <div className="text-sm font-medium text-fg group-hover:text-gold-text transition-colors">
-                  DPIIT Startup Program
+            {((!isStartupUser && !isAimfUser) || isAdmin) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onNavigate('dpiit-register');
+                }}
+                className="w-full text-left p-2.5 rounded-xl hover:bg-surface-3 transition-colors cursor-pointer group flex items-start gap-2.5"
+              >
+                <span className="w-1.5 h-1.5 rotate-45 bg-gold-foil mt-1.5 shrink-0" />
+                <div>
+                  <div className="text-sm font-medium text-fg group-hover:text-gold-text transition-colors">
+                    DPIIT Startup Program
+                  </div>
+                  <div className="text-[11px] text-fg-3">Register startup or business · Complimentary (₹0)</div>
                 </div>
-                <div className="text-[11px] text-fg-3">Register startup or business · Complimentary (₹0)</div>
-              </div>
-            </button>
+              </button>
+            )}
 
             <button
               type="button"
@@ -353,6 +355,7 @@ const NAV_ITEMS = [
   { id: 'exhibition', label: 'Exhibition' },
   { id: 'startups', label: 'Startups' },
   { id: 'aimf', label: 'AIMF' },
+  { id: 'dpiit', label: 'DPIIT' },
   { id: 'experience', label: 'Venue' },
   { id: 'collaborate', label: 'Collaboration' },
   { id: 'query', label: 'Inquiries' },
@@ -374,7 +377,19 @@ export default function Navbar({ activePage, onNavigate }) {
 
   const isStartupUser = (myRegistrations || []).some((r) => r.type === 'startup');
   const isAimfUser = (myRegistrations || []).some((r) => r.type === 'aimf');
+  const isDpiitUser = (myRegistrations || []).some((r) => r.type === 'dpiit');
   const isAdmin = !!user && ADMIN_EMAILS.includes(user.email?.trim().toLowerCase());
+
+  const activePortalHome = isStartupUser ? 'startups' : isAimfUser ? 'aimf' : isDpiitUser ? 'dpiit' : null;
+  const activePortalOwner = isStartupUser ? 'Startup' : isAimfUser ? 'AIMF' : isDpiitUser ? 'DPIIT' : null;
+
+  const isPortalLocked = (itemId) => {
+    if (isAdmin || !activePortalHome) return false;
+    if (itemId === 'startups') return !isStartupUser;
+    if (itemId === 'aimf') return !isAimfUser;
+    if (itemId === 'dpiit') return !isDpiitUser;
+    return false;
+  };
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 8);
@@ -392,15 +407,19 @@ export default function Navbar({ activePage, onNavigate }) {
 
   const handleNavClick = (pageId) => {
     let target = pageId;
-    if (!isAdmin) {
-      if (isStartupUser && (pageId === 'aimf' || pageId === 'aimf-register')) {
-        target = 'startups';
-      } else if (isAimfUser && (pageId === 'startups' || pageId === 'startup')) {
-        target = 'aimf';
-      } else if (pageId === 'startups' && !isStartupUser) {
-        target = 'startup';
-      } else if (pageId === 'aimf' && !isAimfUser) {
-        target = 'aimf-register';
+    const isExclusiveTarget = ['startups', 'startup', 'aimf', 'aimf-register', 'dpiit', 'dpiit-register'].includes(pageId);
+    if (!isAdmin && isExclusiveTarget) {
+      if (activePortalHome) {
+        const ownsTarget = (
+          (isStartupUser && (pageId === 'startups' || pageId === 'startup')) ||
+          (isAimfUser && (pageId === 'aimf' || pageId === 'aimf-register')) ||
+          (isDpiitUser && (pageId === 'dpiit' || pageId === 'dpiit-register'))
+        );
+        if (!ownsTarget) target = activePortalHome;
+      } else {
+        if (pageId === 'startups') target = 'startup';
+        else if (pageId === 'aimf') target = 'aimf-register';
+        else if (pageId === 'dpiit') target = 'dpiit-register';
       }
     }
     onNavigate(target);
@@ -454,18 +473,15 @@ export default function Navbar({ activePage, onNavigate }) {
           {/* Desktop navigation */}
           <nav className="hidden xl:flex items-center" aria-label="Main">
             {NAV_ITEMS.map((item) => {
-              const isActive = activePage === item.id;
-              const isLocked = !isAdmin && (
-                (item.id === 'aimf' && isStartupUser) ||
-                (item.id === 'startups' && isAimfUser)
-              );
+              const isActive = activePage === item.id || (item.id === 'dpiit' && activePage === 'dpiit-register') || (item.id === 'aimf' && activePage === 'aimf-register');
+              const isLocked = isPortalLocked(item.id);
               return (
                 <button
                   key={item.id}
                   onClick={() => handleNavClick(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  title={isLocked ? `${item.label} (Restricted to registered ${item.id === 'aimf' ? 'AIMF' : 'Startup'} accounts)` : undefined}
-                  className={`group relative h-11 px-2.5 text-[15px] font-medium tracking-[0.01em] transition-colors duration-200 cursor-pointer flex items-center gap-1.5 ${
+                  title={isLocked ? `${item.label} (Restricted to registered ${activePortalOwner} accounts)` : undefined}
+                  className={`group relative h-11 px-2 2xl:px-2.5 text-[14px] 2xl:text-[15px] font-medium tracking-[0.01em] transition-colors duration-200 cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                     isActive ? 'text-gold-text' : isLocked ? 'text-fg-3/60 hover:text-fg-3' : 'text-fg-2 hover:text-fg'
                   }`}
                 >
@@ -505,6 +521,7 @@ export default function Navbar({ activePage, onNavigate }) {
               onNavigate={handleNavClick}
               isStartupUser={isStartupUser}
               isAimfUser={isAimfUser}
+              isDpiitUser={isDpiitUser}
               isAdmin={isAdmin}
             />
 
@@ -532,11 +549,8 @@ export default function Navbar({ activePage, onNavigate }) {
           <div className="xl:hidden px-3 sm:px-4 pb-6 pt-3 border-t border-line animate-slide-up max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain">
             <div className="flex flex-col gap-1">
               {NAV_ITEMS.map((item) => {
-                const isActive = activePage === item.id;
-                const isLocked = !isAdmin && (
-                  (item.id === 'aimf' && isStartupUser) ||
-                  (item.id === 'startups' && isAimfUser)
-                );
+                const isActive = activePage === item.id || (item.id === 'dpiit' && activePage === 'dpiit-register') || (item.id === 'aimf' && activePage === 'aimf-register');
+                const isLocked = isPortalLocked(item.id);
                 return (
                   <button
                     key={item.id}

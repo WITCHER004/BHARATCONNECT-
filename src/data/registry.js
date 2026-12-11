@@ -75,27 +75,32 @@ async function saveWithRef(kind, record) {
   { name, email, organisation, country, detail, sector, phone, payment, profile }
   and `details` holds the complete form, shown in full in the admin panel.
 */
+const EXCLUSIVE_PORTAL_LABELS = {
+  startup: 'Startups portal',
+  aimf: 'AIMF portal',
+  dpiit: 'DPIIT Startup Program portal',
+};
+
 export async function submitRegistration(type, record) {
   const currentUid = auth.currentUser?.uid;
   const currentEmail = auth.currentUser?.email || '';
 
-  // Enforce mutual exclusion: AIMF vs Startup portals
-  if (type === 'startup' || type === 'aimf') {
-    const conflictType = type === 'startup' ? 'aimf' : 'startup';
-    if (currentUid) {
-      try {
-        const snap = await getDocs(query(collection(db, 'registrations'), where('uid', '==', currentUid)));
-        const conflicting = snap.docs.find((d) => d.data().type === conflictType);
-        if (conflicting) {
-          throw new Error(
-            type === 'startup'
-              ? 'An account registered with the AIMF portal cannot register as a startup.'
-              : 'An account registered with the Startups portal cannot register for AIMF accreditation.'
-          );
-        }
-      } catch (err) {
-        if (err.message?.includes('cannot register')) throw err;
+  // Enforce 3-way mutual exclusion across Startups, AIMF, and DPIIT portals
+  if (EXCLUSIVE_PORTAL_LABELS[type] && currentUid) {
+    try {
+      const snap = await getDocs(query(collection(db, 'registrations'), where('uid', '==', currentUid)));
+      const conflicting = snap.docs.find((d) => {
+        const t = d.data().type;
+        return EXCLUSIVE_PORTAL_LABELS[t] && t !== type;
+      });
+      if (conflicting) {
+        const otherType = conflicting.data().type;
+        throw new Error(
+          `An account registered with the ${EXCLUSIVE_PORTAL_LABELS[otherType]} cannot register in the ${EXCLUSIVE_PORTAL_LABELS[type]}.`
+        );
       }
+    } catch (err) {
+      if (err.message?.includes('cannot register')) throw err;
     }
   }
 

@@ -26,7 +26,7 @@ import {
   Users,
   ShieldAlert,
 } from 'lucide-react';
-import { watchMyAimfAccreditations, watchMyDpiitAccreditations, watchMyStartups, watchMyEventApplications, submitEventApplication, isAdminAccount } from '../data/registry';
+import { watchMyAimfAccreditations, watchMyDpiitAccreditations, watchMyRegistrationsForUser, watchMyEventApplications, submitEventApplication, isAdminAccount } from '../data/registry';
 import { useAuth } from '../auth/AuthContext';
 import SignInGate from '../auth/SignInGate';
 import { calendarFile, googleCalendarUrl } from '../data/events';
@@ -410,7 +410,6 @@ const PORTAL_PROFILES = {
     announcements: AIMF_ANNOUNCEMENTS,
     events: AIMF_UPCOMING_EVENTS,
     applyEvents: AIMF_APPLY_EVENTS,
-    checkStartupExclusion: true,
   },
   dpiit: {
     registerRoute: 'dpiit-register',
@@ -447,8 +446,13 @@ const PORTAL_PROFILES = {
     announcements: DPIIT_ANNOUNCEMENTS,
     events: DPIIT_UPCOMING_EVENTS,
     applyEvents: DPIIT_APPLY_EVENTS,
-    checkStartupExclusion: false,
   },
+};
+
+const CONFLICT_PORTALS = {
+  startup: { name: 'Startups Portal', short: 'Startup', refFallback: 'BMF.BC-SEO-Registered', route: 'startups', button: 'Go to Startup Founder Portal' },
+  aimf: { name: 'Atal Innovation Mission Forum (AIMF)', short: 'AIMF', refFallback: 'BC.AIMF-Registered', route: 'aimf', button: 'Go to AIMF Portal' },
+  dpiit: { name: 'Collaboration with DPIIT Startup Program', short: 'DPIIT', refFallback: 'BC.DPIIT-Registered', route: 'dpiit', button: 'Go to DPIIT Portal' },
 };
 
 /* ── Main Portal Component (AIMF & DPIIT) ──────────────── */
@@ -457,7 +461,7 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
   const cfg = PORTAL_PROFILES[variant] || PORTAL_PROFILES.aimf;
   const { user, openAuth } = useAuth();
   const [accreditations, setAccreditations] = useState([]);
-  const [startups, setStartups] = useState([]);
+  const [conflictReg, setConflictReg] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [query, setQuery] = useState('');
   const [sector, setSector] = useState('All');
@@ -496,7 +500,7 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
   useEffect(() => {
     if (!user) {
       setAccreditations([]);
-      setStartups([]);
+      setConflictReg(null);
       setIsAdmin(false);
       return undefined;
     }
@@ -529,8 +533,9 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
       setAccreditations(formatted);
     });
 
-    const unsubStartups = watchMyStartups(user, (rawList) => {
-      setStartups(rawList);
+    const unsubAll = watchMyRegistrationsForUser(user, (list) => {
+      const other = (list || []).find((r) => CONFLICT_PORTALS[r.type] && r.type !== variant);
+      setConflictReg(other || null);
     });
 
     const unsubApps = watchMyEventApplications(user, (list) => {
@@ -548,12 +553,12 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
 
     return () => {
       unsubAccred();
-      unsubStartups();
+      unsubAll();
       unsubApps();
     };
-  }, [user, cfg]);
+  }, [user, cfg, variant]);
 
-  const isStartupUser = cfg.checkStartupExclusion && startups.length > 0;
+  const conflictMeta = conflictReg ? CONFLICT_PORTALS[conflictReg.type] : null;
 
   const primaryAimf = accreditations[0] || null;
 
@@ -671,7 +676,7 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
                     <span className="block font-serif text-2xl text-gold-text tabular-nums">{accreditations.length}</span>
                     <span className="text-xs text-fg-3">Registered {accreditations.length === 1 ? 'Entry' : 'Entries'}</span>
                   </div>
-                  {!isStartupUser && (
+                  {!conflictMeta && (
                     <button
                       type="button"
                       onClick={() => onNavigate(cfg.registerRoute)}
@@ -687,8 +692,8 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
           </div>
         </section>
 
-        {/* If signed in as a Startup registered user, block access per mutual exclusion rules */}
-        {user && isStartupUser && !isAdmin ? (
+        {/* Block access when user is registered in another exclusive portal (Startups / AIMF / DPIIT) */}
+        {user && conflictMeta && !isAdmin ? (
           <section className="theme-cream py-16 sm:py-24 bg-surface-0 flex-1 flex items-center justify-center">
             <div className="max-w-xl mx-auto px-4 sm:px-6 w-full text-center animate-fade-in">
               <div className="surface-card rounded-3xl p-8 sm:p-12 border border-line-strong shadow-xl">
@@ -699,30 +704,31 @@ export default function AimfPage({ onNavigate, variant = 'aimf' }) {
                   Portal Access Restricted
                 </span>
                 <h2 className="font-serif text-2xl sm:text-3xl font-medium text-fg">
-                  Startup Account Cannot Access AIMF
+                  {conflictMeta.short} Account Cannot Access {cfg.shortName}
                 </h2>
                 <p className="mt-3 text-sm sm:text-[15px] text-fg-2 leading-relaxed">
-                  Your account (<span className="font-mono text-xs text-fg">{user.email}</span>) is registered under the <strong className="text-fg">Startups Portal</strong>.
+                  Your account (<span className="font-mono text-xs text-fg">{user.email}</span>) is registered under the{' '}
+                  <strong className="text-fg">{conflictMeta.name}</strong>.
                 </p>
                 <div className="mt-5 p-4 rounded-xl bg-surface-3 border border-line inline-block text-left w-full max-w-sm">
-                  <div className="text-xs text-fg-3">Your Startup Reference</div>
+                  <div className="text-xs text-fg-3">Your {conflictMeta.short} Reference</div>
                   <div className="font-mono text-base font-semibold text-gold-text mt-0.5">
-                    {startups[0]?.id || startups[0]?.ref || 'BMF.BC-SEO-Registered'}
+                    {conflictReg?.id || conflictReg?.ref || conflictMeta.refFallback}
                   </div>
-                  {startups[0]?.name && (
-                    <div className="text-xs text-fg-2 mt-1 truncate">{startups[0].name}</div>
+                  {(conflictReg?.organisation || conflictReg?.name) && (
+                    <div className="text-xs text-fg-2 mt-1 truncate">{conflictReg.organisation || conflictReg.name}</div>
                   )}
                 </div>
                 <p className="mt-4 text-xs text-fg-3 leading-relaxed">
-                  Per Bharat Connect guidelines, a person registered with the Startups portal cannot access or apply in the AIMF portal.
+                  Per Bharat Connect guidelines, a person registered with the {conflictMeta.short} portal cannot access or apply in the {cfg.shortName} portal.
                 </p>
                 <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
                   <button
                     type="button"
-                    onClick={() => onNavigate('startups')}
+                    onClick={() => onNavigate(conflictMeta.route)}
                     className="btn-primary h-12 px-7 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-[0.98] mx-auto"
                   >
-                    <span>Go to Startup Founder Portal</span>
+                    <span>{conflictMeta.button}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
