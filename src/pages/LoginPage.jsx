@@ -37,6 +37,7 @@ export default function LoginPage({ onNavigate }) {
   }, [user]);
 
   const aimfReg = regs.find((r) => r.type === 'aimf');
+  const dpiitReg = regs.find((r) => r.type === 'dpiit');
   const startupReg = regs.find((r) => r.type === 'startup');
 
   return (
@@ -157,7 +158,7 @@ export default function LoginPage({ onNavigate }) {
                       <h3 className="text-base font-semibold text-fg truncate">{user.name || 'Delegate User'}</h3>
                       <p className="text-xs text-fg-3 truncate">{user.email}</p>
                       <p className="text-[11px] font-mono text-gold-text mt-0.5">
-                        {aimfReg ? `AIMF Accredited · ${aimfReg.id}` : startupReg ? `Startup Founder · ${startupReg.id}` : 'Accredited Delegate'}
+                        {aimfReg ? `AIMF Accredited · ${aimfReg.id}` : dpiitReg ? `DPIIT Program · ${dpiitReg.id}` : startupReg ? `Startup Founder · ${startupReg.id}` : 'Accredited Delegate'}
                       </p>
                     </div>
                   </div>
@@ -184,6 +185,17 @@ export default function LoginPage({ onNavigate }) {
                         >
                           <Sparkles className="w-4 h-4 text-gold-text" />
                           <span>My AIMF Accreditations ({aimfReg.id})</span>
+                          <ArrowRight className="w-4 h-4 ml-auto" />
+                        </button>
+                      )}
+
+                      {dpiitReg && (
+                        <button
+                          onClick={() => onNavigate('dpiit')}
+                          className="btn-primary !rounded-xl h-11 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                        >
+                          <Sparkles className="w-4 h-4 text-gold-text" />
+                          <span>My DPIIT Program ({dpiitReg.id})</span>
                           <ArrowRight className="w-4 h-4 ml-auto" />
                         </button>
                       )}
@@ -221,6 +233,12 @@ export default function LoginPage({ onNavigate }) {
                             className="btn-secondary !rounded-xl h-11 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer"
                           >
                             <span>Register for Atal Innovation Mission Forum (AIMF)</span>
+                          </button>
+                          <button
+                            onClick={() => onNavigate('dpiit-register')}
+                            className="btn-secondary !rounded-xl h-11 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <span>Register Startup / Business (DPIIT Program)</span>
                           </button>
                         </>
                       )}

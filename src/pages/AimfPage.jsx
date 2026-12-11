@@ -26,7 +26,7 @@ import {
   Users,
   ShieldAlert,
 } from 'lucide-react';
-import { watchMyAimfAccreditations, watchMyStartups, watchMyEventApplications, submitEventApplication, isAdminAccount } from '../data/registry';
+import { watchMyAimfAccreditations, watchMyDpiitAccreditations, watchMyStartups, watchMyEventApplications, submitEventApplication, isAdminAccount } from '../data/registry';
 import { useAuth } from '../auth/AuthContext';
 import SignInGate from '../auth/SignInGate';
 import { calendarFile, googleCalendarUrl } from '../data/events';
@@ -263,9 +263,198 @@ function openGoogleCal(e) {
   window.open(googleCalendarUrl(item), '_blank', 'noopener,noreferrer');
 }
 
-/* ── Main AIMF Page Component ──────────────────────── */
+const DPIIT_ANNOUNCEMENTS = [
+  {
+    id: 'ann-dpiit-1',
+    category: 'Pavilion & Stalls',
+    priority: 'High Priority',
+    date: '25 Nov 2026',
+    title: 'DPIIT Startup Pavilion: Collaboration Pod Allocation & Showcase Manual Released',
+    summary: 'The formal stall layout and showcase specifications for the Collaboration with DPIIT Startup Program Pavilion are now finalized. Each accredited startup or business receives a showcase pod with fascia branding, lighting, power supply, and demo counter.',
+    details: 'Stall handover and technical setup begin at 14:00 IST on 17 Dec 2026. Delegate badges must be collected from the Hall 1 Protocol Reception Desk upon producing your BC.DPIIT Registration ID.',
+    actionText: 'Apply for Pavilion Pod',
+    actionTab: 'apply',
+    badgeCls: 'bg-coral/10 text-coral border-coral/30',
+  },
+  {
+    id: 'ann-dpiit-2',
+    category: 'Investors & VCs',
+    priority: 'Featured Opportunity',
+    date: '22 Nov 2026',
+    title: 'DPIIT-GCC Bilateral Deal-Room: 35 Sovereign & VC Funds Confirmed for 1-on-1 Sessions',
+    summary: 'Over 35 sovereign wealth investment arms, regional family offices, and Tier-1 VCs from the UAE, Saudi Arabia, Qatar, Oman, and India have confirmed participation in curated 20-minute deal-room sessions.',
+    details: 'DPIIT-recognised startups and high-growth businesses with commercial traction will be prioritized for bilateral meeting rooms.',
+    actionText: 'Apply for Deal-Room Matchmaking',
+    actionTab: 'apply',
+    badgeCls: 'bg-gold-foil/15 text-gold-text border-gold-foil/40',
+  },
+  {
+    id: 'ann-dpiit-3',
+    category: 'Pitch Competitions',
+    priority: 'Curatorial Selection',
+    date: '18 Nov 2026',
+    title: 'Grand Auditorium Pitch Finale: 15 DPIIT & Frontier Startups to Pitch Before Ministers',
+    summary: 'The Conclave Curatorial Jury will select 15 finalists across the Startup and DPIIT Pavilions to deliver a 7-minute live pitch on the Grand Auditorium main stage on 19 Dec 2026.',
+    details: 'Focus verticals include AgriTech & Food Security, CleanTech & Energy Transition, FinTech & Digital Corridors, and Generative AI / DeepTech.',
+    actionText: 'Apply for Main Stage Pitch',
+    actionTab: 'apply',
+    badgeCls: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30',
+  },
+  {
+    id: 'ann-dpiit-4',
+    category: 'Protocol & VIP',
+    priority: 'General Notice',
+    date: '14 Nov 2026',
+    title: 'Complimentary VIP All-Access Delegate Passes for Founders & Business Leads',
+    summary: 'In addition to the primary pass, each accredited startup or business under Collaboration with DPIIT Startup Program receives two complimentary All-Access E-Badges for co-founders or business directors.',
+    details: 'Includes full access to ministerial plenary keynotes, Yashobhoomi VIP networking lounge, and bilateral networking lunches across both days.',
+    actionText: 'Apply for Team Passes',
+    actionTab: 'apply',
+    badgeCls: 'bg-surface-3 text-fg-2 border-line',
+  },
+];
 
-export default function AimfPage({ onNavigate }) {
+const DPIIT_UPCOMING_EVENTS = [
+  AIMF_UPCOMING_EVENTS[0],
+  {
+    id: 'evt-dpiit-2',
+    title: 'DPIIT Startup Pavilion: Investor Speed-Dating & Bilateral Showcase',
+    track: 'Pitch & Investment Matchmaking',
+    dates: '18 Dec 2026 · 14:00 – 18:00 IST',
+    startIso: '2026-12-18T14:00:00+05:30',
+    endIso: '2026-12-18T18:00:00+05:30',
+    venue: 'DPIIT Startup Pavilion & Bilateral Deal Suites, Yashobhoomi',
+    speakers: '50+ Sovereign Wealth Funds, Tier-1 VCs & Business Councils',
+    summary: 'Curated 20-minute private deal-room sessions where DPIIT Startup Program startups and businesses pitch directly to GCC & Indian investors.',
+    capacity: '35 Pitch Slots',
+    badge: 'High Impact',
+  },
+  AIMF_UPCOMING_EVENTS[2],
+  AIMF_UPCOMING_EVENTS[3],
+  {
+    id: 'evt-dpiit-5',
+    title: 'Collaboration with DPIIT Startup Program: Bilateral Trade & Venture Plenary',
+    track: 'Startup India, CEPA & Global Expansion',
+    dates: '19 Dec 2026 · 14:00 – 17:00 IST',
+    startIso: '2026-12-19T14:00:00+05:30',
+    endIso: '2026-12-19T17:00:00+05:30',
+    venue: 'DPIIT Startup Pavilion & Grand Auditorium, Yashobhoomi',
+    speakers: 'Policy Leaders, Sovereign Tech Funds, DPIIT Founders & Business Leaders',
+    summary: 'Cross-border collaboration in DeepTech, CleanTech, Manufacturing, FinTech, and enterprise trade between India and 22 Arab corridors.',
+    capacity: 'Open to DPIIT Startups & Businesses',
+    badge: 'DPIIT Plenary',
+  },
+];
+
+const DPIIT_APPLY_EVENTS = [
+  {
+    id: 'app-dpiit-1',
+    eventName: 'DPIIT Pavilion: Investor 1-on-1 Speed-Dating',
+    track: 'Investor Deal-Room',
+    date: '18 Dec 2026 · 14:00 IST',
+    venue: 'DPIIT Bilateral Deal Suites',
+    eligibility: 'Accredited DPIIT Startups & Businesses',
+    quota: '35 Slots (Open)',
+    status: 'Accepting Applications',
+    statusCls: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30',
+  },
+  { ...AIMF_APPLY_EVENTS[1], id: 'app-dpiit-2' },
+  { ...AIMF_APPLY_EVENTS[2], id: 'app-dpiit-3', eligibility: 'Founder & Business Lead Passes' },
+  { ...AIMF_APPLY_EVENTS[3], id: 'app-dpiit-4', eligibility: 'All Registered DPIIT Startups & Businesses' },
+  {
+    id: 'app-dpiit-5',
+    eventName: 'DPIIT Pavilion Exhibition Pod Allocation',
+    track: 'Exhibition Stall Pod',
+    date: '18–19 Dec 2026 · Full Conclave',
+    venue: 'Palash Hall DPIIT Concourse',
+    eligibility: 'Accredited DPIIT Startups & Businesses',
+    quota: '15 Demo Pods',
+    status: 'Fast-Track Desk',
+    statusCls: 'bg-coral/10 text-coral border-coral/30',
+  },
+];
+
+const PORTAL_PROFILES = {
+  aimf: {
+    registerRoute: 'aimf-register',
+    portalType: 'aimf',
+    watcher: watchMyAimfAccreditations,
+    appliedKey: 'bc_aimf_applied_events',
+    appMatch: (a) => (a.detail || '').includes('AIMF') || (a.ref || '').includes('BC.AIMF'),
+    kicker: 'Bharat Connect 2026 · ATAL INNOVATION MISSION FORUM',
+    title: 'Atal Innovation Mission Forum (AIMF)',
+    shortName: 'AIMF',
+    fullName: 'Atal Innovation Mission Forum (AIMF)',
+    gateTitle: 'Sign in to access Atal Innovation Mission Forum',
+    gateReason: 'The ATAL INNOVATION MISSION FORUM (AIMF) is strictly reserved for accredited startups and delegates. Sign in with your registered account to manage your startup showcase, deal rooms, and passes.',
+    subtitleGuest: 'Complimentary startup hub, official announcements & event accreditation for Atal Innovation Mission Forum 2026.',
+    subtitleUser: 'Active Atal Innovation Mission Forum dashboard for',
+    badgeFounder: 'Verified AIMF Founder',
+    passLabel: 'AIMF Founder Pass (Complimentary)',
+    registrationsHeading: 'Atal Innovation Mission Forum Registrations',
+    registrationsSub: 'Startup profiles and AIMF accreditations registered under this account.',
+    emptyHeading: 'No AIMF registrations yet',
+    emptySub: 'No Atal Innovation Mission Forum registration was found linked to this account.',
+    requiredHeading: 'AIMF Accreditation Required',
+    requiredSub: 'The ATAL INNOVATION MISSION FORUM is strictly reserved for accredited delegates.',
+    applyCta: 'Apply for AIMF accreditation',
+    registerBtn: 'Register for AIMF',
+    registerAnotherBtn: 'Register Another Startup',
+    announcementsTitle: 'Official AIMF Announcements & Protocol Notices',
+    announcementsSub: 'Live updates regarding Atal Innovation Mission Forum pavilion allocations, investor deal rooms, and pitch schedules.',
+    eventsTitle: 'Atal Innovation Mission Forum Sessions & Calendar',
+    applyTitle: 'Apply for AIMF Startup & Deal-Room Sessions',
+    applySub: 'Direct access to bilateral investor deal rooms, main stage pitch slots, and AIMF showcase pods.',
+    modalTag: 'AIMF Opportunity Application',
+    podOptionLabel: 'AIMF Pavilion Demo Pod Allocation',
+    announcements: AIMF_ANNOUNCEMENTS,
+    events: AIMF_UPCOMING_EVENTS,
+    applyEvents: AIMF_APPLY_EVENTS,
+    checkStartupExclusion: true,
+  },
+  dpiit: {
+    registerRoute: 'dpiit-register',
+    portalType: 'dpiit',
+    watcher: watchMyDpiitAccreditations,
+    appliedKey: 'bc_dpiit_applied_events',
+    appMatch: (a) => (a.detail || '').includes('DPIIT') || (a.ref || '').includes('BC.DPIIT'),
+    kicker: 'Bharat Connect 2026 · COLLABORATION WITH DPIIT STARTUP PROGRAM',
+    title: 'Collaboration with DPIIT Startup Program',
+    shortName: 'DPIIT',
+    fullName: 'Collaboration with DPIIT Startup Program',
+    gateTitle: 'Sign in to access Collaboration with DPIIT Startup Program',
+    gateReason: 'Please sign in with your registered account to manage your startup or business accreditation, deal rooms, and passes under Collaboration with DPIIT Startup Program.',
+    subtitleGuest: 'Complimentary startup & business hub, official announcements & event accreditation under Collaboration with DPIIT Startup Program.',
+    subtitleUser: 'Active DPIIT Startup Program Collaboration dashboard for',
+    badgeFounder: 'Verified DPIIT Collaborator',
+    passLabel: 'DPIIT Startup Program Pass (Complimentary)',
+    registrationsHeading: 'DPIIT Startup Program Registrations',
+    registrationsSub: 'Startup and business profiles registered under Collaboration with DPIIT Startup Program.',
+    emptyHeading: 'No DPIIT registrations yet',
+    emptySub: 'No Collaboration with DPIIT Startup Program registration was found linked to this account.',
+    requiredHeading: 'DPIIT Collaboration Accreditation Required',
+    requiredSub: 'Please fill the form to register your startup or business under Collaboration with DPIIT Startup Program.',
+    applyCta: 'Register startup or business',
+    registerBtn: 'Register Startup / Business',
+    registerAnotherBtn: 'Register Another Startup / Business',
+    announcementsTitle: 'Official DPIIT Startup Program Announcements & Notices',
+    announcementsSub: 'Live updates regarding DPIIT Startup Pavilion allocations, investor deal rooms, and bilateral schedules.',
+    eventsTitle: 'DPIIT Startup Program Sessions & Calendar',
+    applyTitle: 'Apply for DPIIT Startup & Business Deal-Room Sessions',
+    applySub: 'Direct access to bilateral investor deal rooms, main stage pitch slots, and DPIIT showcase pods.',
+    modalTag: 'DPIIT Collaboration Opportunity',
+    podOptionLabel: 'DPIIT Pavilion Demo Pod Allocation',
+    announcements: DPIIT_ANNOUNCEMENTS,
+    events: DPIIT_UPCOMING_EVENTS,
+    applyEvents: DPIIT_APPLY_EVENTS,
+    checkStartupExclusion: false,
+  },
+};
+
+/* ── Main Portal Component (AIMF & DPIIT) ──────────────── */
+
+export default function AimfPage({ onNavigate, variant = 'aimf' }) {
+  const cfg = PORTAL_PROFILES[variant] || PORTAL_PROFILES.aimf;
   const { user, openAuth } = useAuth();
   const [accreditations, setAccreditations] = useState([]);
   const [startups, setStartups] = useState([]);
@@ -281,7 +470,7 @@ export default function AimfPage({ onNavigate }) {
   // Applied Events State
   const [appliedEvents, setAppliedEvents] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('bc_aimf_applied_events') || '{}');
+      return JSON.parse(localStorage.getItem(cfg.appliedKey) || '{}');
     } catch {
       return {};
     }
@@ -314,7 +503,7 @@ export default function AimfPage({ onNavigate }) {
 
     isAdminAccount(user).then((admin) => setIsAdmin(admin));
 
-    const unsubAccred = watchMyAimfAccreditations(user, (rawList) => {
+    const unsubAccred = cfg.watcher(user, (rawList) => {
       const formatted = rawList.map((r) => {
         const p = r.profile || {};
         const sectorsList = Array.isArray(p.sectors) && p.sectors.length > 0
@@ -325,8 +514,8 @@ export default function AimfPage({ onNavigate }) {
 
         return {
           id: r.id || r.ref,
-          name: p.brand || r.organisation || r.name || 'Untitled AIMF Startup',
-          stage: p.stage || p.track || r.detail || 'Atal Innovation Mission Forum',
+          name: p.brand || r.organisation || r.name || `Untitled ${cfg.shortName} Registration`,
+          stage: p.stage || p.track || r.detail || cfg.fullName,
           pitch: p.pitch || r.pitch || '',
           sectors: sectorsList,
           country: p.country || r.country || 'India',
@@ -345,7 +534,7 @@ export default function AimfPage({ onNavigate }) {
     });
 
     const unsubApps = watchMyEventApplications(user, (list) => {
-      const aimfApps = list.filter((a) => (a.detail || '').includes('AIMF') || (a.ref || '').includes('BC.AIMF'));
+      const aimfApps = list.filter(cfg.appMatch);
       if (aimfApps.length > 0) {
         setAppliedEvents((prev) => {
           const next = { ...prev };
@@ -362,9 +551,9 @@ export default function AimfPage({ onNavigate }) {
       unsubStartups();
       unsubApps();
     };
-  }, [user]);
+  }, [user, cfg]);
 
-  const isStartupUser = startups.length > 0;
+  const isStartupUser = cfg.checkStartupExclusion && startups.length > 0;
 
   const primaryAimf = accreditations[0] || null;
 
@@ -439,7 +628,7 @@ export default function AimfPage({ onNavigate }) {
       const next = { ...appliedEvents, [selectedEvent.id]: { ref, status: 'pending' } };
       setAppliedEvents(next);
       try {
-        localStorage.setItem('bc_aimf_applied_events', JSON.stringify(next));
+        localStorage.setItem(cfg.appliedKey, JSON.stringify(next));
       } catch { /* storage full */ }
     } catch (err) {
       setModalError(err.message || 'Submission failed. Please try again.');
@@ -450,28 +639,28 @@ export default function AimfPage({ onNavigate }) {
 
   return (
     <SignInGate
-      title="Sign in to access Atal Innovation Mission Forum"
-      reason="The ATAL INNOVATION MISSION FORUM (AIMF) is strictly reserved for accredited startups and delegates. Sign in with your registered account to manage your startup showcase, deal rooms, and passes."
-      portalType="aimf"
+      title={cfg.gateTitle}
+      reason={cfg.gateReason}
+      portalType={cfg.portalType}
       onNavigate={onNavigate}
     >
       <div className="page-enter flex flex-col min-h-screen">
         {/* ── HEADER BANNER ─────────────────────────────────── */}
         <section className="pt-32 pb-12 bg-royal border-b border-line">
           <div className="max-w-7xl mx-auto px-4 sm:px-8">
-            <p className="ref-line mb-4">Bharat Connect 2026 · ATAL INNOVATION MISSION FORUM</p>
+            <p className="ref-line mb-4">{cfg.kicker}</p>
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
               <div>
                 <h1 className="font-serif font-medium text-4xl sm:text-5xl text-fg tracking-[-0.02em]">
-                  Atal Innovation Mission Forum (AIMF)
+                  {cfg.title}
                 </h1>
                 <p className="mt-2 text-sm sm:text-base text-fg-2 max-w-2xl leading-relaxed">
                   {user ? (
                     <>
-                      Active Atal Innovation Mission Forum dashboard for <strong className="text-fg">{user.email}</strong>.
+                      {cfg.subtitleUser} <strong className="text-fg">{user.email}</strong>.
                     </>
                   ) : (
-                    'Complimentary startup hub, official announcements & event accreditation for Atal Innovation Mission Forum 2026.'
+                    cfg.subtitleGuest
                   )}
                 </p>
               </div>
@@ -480,16 +669,16 @@ export default function AimfPage({ onNavigate }) {
                 <div className="flex flex-wrap items-center gap-4">
                   <div className="px-4 py-2 rounded-xl bg-surface-2 border border-line">
                     <span className="block font-serif text-2xl text-gold-text tabular-nums">{accreditations.length}</span>
-                    <span className="text-xs text-fg-3">Registered {accreditations.length === 1 ? 'Startup' : 'Startups'}</span>
+                    <span className="text-xs text-fg-3">Registered {accreditations.length === 1 ? 'Entry' : 'Entries'}</span>
                   </div>
                   {!isStartupUser && (
                     <button
                       type="button"
-                      onClick={() => onNavigate('aimf-register')}
+                      onClick={() => onNavigate(cfg.registerRoute)}
                       className="btn-primary h-11 px-5 text-sm font-semibold flex items-center gap-2 cursor-pointer shadow-sm active:scale-[0.98]"
                     >
                       <Plus className="w-4 h-4" strokeWidth={2} />
-                      <span>Register for AIMF</span>
+                      <span>{cfg.registerBtn}</span>
                     </button>
                   )}
                 </div>
@@ -551,18 +740,18 @@ export default function AimfPage({ onNavigate }) {
                   Accreditation Required
                 </span>
                 <h2 className="font-serif text-2xl sm:text-3xl font-medium text-fg">
-                  AIMF Accreditation Required
+                  {cfg.requiredHeading}
                 </h2>
                 <p className="mt-3 text-sm text-fg-2 leading-relaxed">
-                  The ATAL INNOVATION MISSION FORUM is strictly reserved for accredited delegates. No AIMF accreditation was found under <strong className="text-fg">{user?.email}</strong>.
+                  {cfg.requiredSub} No {cfg.shortName} accreditation was found under <strong className="text-fg">{user?.email}</strong>.
                 </p>
                 <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
                   <button
                     type="button"
-                    onClick={() => onNavigate('aimf-register')}
+                    onClick={() => onNavigate(cfg.registerRoute)}
                     className="btn-primary h-12 px-7 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-[0.98] mx-auto"
                   >
-                    <span>Apply for AIMF Accreditation Now</span>
+                    <span>{cfg.applyCta}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -600,7 +789,7 @@ export default function AimfPage({ onNavigate }) {
                     <Bell className="w-4 h-4" />
                     <span>Announcements</span>
                     <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${activeTab === 'announcements' ? 'bg-gold-foil/20 text-gold-text' : 'bg-surface-3 text-fg-3'}`}>
-                      {AIMF_ANNOUNCEMENTS.length}
+                      {cfg.announcements.length}
                     </span>
                   </button>
 
@@ -616,7 +805,7 @@ export default function AimfPage({ onNavigate }) {
                     <Calendar className="w-4 h-4" />
                     <span>Upcoming Events</span>
                     <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${activeTab === 'events' ? 'bg-gold-foil/20 text-gold-text' : 'bg-surface-3 text-fg-3'}`}>
-                      {AIMF_UPCOMING_EVENTS.length}
+                      {cfg.events.length}
                     </span>
                   </button>
 
@@ -654,27 +843,27 @@ export default function AimfPage({ onNavigate }) {
                           <Lock className="w-7 h-7" strokeWidth={1.75} />
                         </div>
                         <h2 className="font-serif text-2xl sm:text-3xl font-medium text-fg">
-                          Sign in to view your AIMF profile
+                          Sign in to view your {cfg.shortName} profile
                         </h2>
                         <p className="mt-3 text-sm text-fg-2 leading-relaxed">
-                          For confidentiality and security, founder profiles and Atal Innovation Mission Forum registrations are restricted to the registered account holder.
+                          For confidentiality and security, founder profiles and {cfg.fullName} registrations are restricted to the registered account holder.
                         </p>
                         <button
                           type="button"
-                          onClick={() => openAuth({ mode: 'signin', reason: 'Sign in to access your AIMF profile.' })}
+                          onClick={() => openAuth({ mode: 'signin', reason: `Sign in to access your ${cfg.shortName} profile.` })}
                           className="mt-6 btn-primary h-11 px-7 text-sm font-semibold flex items-center gap-2 mx-auto cursor-pointer shadow-md active:scale-[0.98]"
                         >
                           <LogIn className="w-4 h-4" strokeWidth={2} />
                           <span>Sign in with Email</span>
                         </button>
                         <div className="mt-8 pt-5 border-t border-line/60 text-xs text-fg-3">
-                          Haven't registered for AIMF yet?{' '}
+                          Haven't registered for {cfg.shortName} yet?{' '}
                           <button
                             type="button"
-                            onClick={() => onNavigate('aimf-register')}
+                            onClick={() => onNavigate(cfg.registerRoute)}
                             className="text-coral hover:underline font-medium cursor-pointer"
                           >
-                            Register your startup
+                            Register your startup or business
                           </button>
                         </div>
                       </div>
@@ -694,7 +883,7 @@ export default function AimfPage({ onNavigate }) {
                                   </h2>
                                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                                     <ShieldCheck className="w-3.5 h-3.5" />
-                                    <span>Verified AIMF Founder</span>
+                                    <span>{cfg.badgeFounder}</span>
                                   </span>
                                 </div>
                                 <p className="text-sm text-fg-3 mt-0.5 font-mono">{user.email}</p>
@@ -714,7 +903,7 @@ export default function AimfPage({ onNavigate }) {
                             </div>
                             <div>
                               <span className="text-xs text-fg-3 uppercase tracking-wider font-mono">Accreditation Pass</span>
-                              <p className="mt-1 text-gold-text font-medium">AIMF Founder Pass (Complimentary)</p>
+                              <p className="mt-1 text-gold-text font-medium">{cfg.passLabel}</p>
                             </div>
                             <div>
                               <span className="text-xs text-fg-3 uppercase tracking-wider font-mono">Direct Contact Desk</span>
@@ -727,22 +916,22 @@ export default function AimfPage({ onNavigate }) {
                           </div>
                         </div>
 
-                        {/* AIMF Startup Details Section */}
+                        {/* Startup / Business Details Section */}
                         <div className="space-y-6">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div>
-                              <h3 className="font-serif text-2xl font-medium text-fg">Atal Innovation Mission Forum Registrations</h3>
-                              <p className="text-sm text-fg-3 mt-0.5">Startup profiles and AIMF accreditations registered under this account.</p>
+                              <h3 className="font-serif text-2xl font-medium text-fg">{cfg.registrationsHeading}</h3>
+                              <p className="text-sm text-fg-3 mt-0.5">{cfg.registrationsSub}</p>
                             </div>
 
                             {accreditations.length > 0 && (
                               <button
                                 type="button"
-                                onClick={() => onNavigate('aimf-register')}
+                                onClick={() => onNavigate(cfg.registerRoute)}
                                 className="btn-secondary h-10 px-4 text-xs font-semibold flex items-center gap-2 cursor-pointer self-start sm:self-auto"
                               >
                                 <Plus className="w-3.5 h-3.5" />
-                                <span>Register Another Startup</span>
+                                <span>{cfg.registerAnotherBtn}</span>
                               </button>
                             )}
                           </div>
@@ -753,18 +942,18 @@ export default function AimfPage({ onNavigate }) {
                                 <Rocket className="w-7 h-7" strokeWidth={1.5} />
                               </div>
                               <h2 className="mt-4 font-serif text-2xl sm:text-3xl text-fg">
-                                No AIMF registrations yet
+                                {cfg.emptyHeading}
                               </h2>
                               <p className="mt-2 text-sm text-fg-2 leading-relaxed">
-                                You are signed in as <strong className="text-fg">{user.email}</strong>. No Atal Innovation Mission Forum registration was found linked to this account.
+                                You are signed in as <strong className="text-fg">{user.email}</strong>. {cfg.emptySub}
                               </p>
                               <button
                                 type="button"
-                                onClick={() => onNavigate('aimf-register')}
+                                onClick={() => onNavigate(cfg.registerRoute)}
                                 className="mt-6 btn-primary h-11 px-6 text-sm font-semibold flex items-center gap-2 mx-auto cursor-pointer shadow-sm active:scale-[0.98]"
                               >
                                 <Plus className="w-4 h-4" strokeWidth={2} />
-                                <span>Apply for AIMF accreditation</span>
+                                <span>{cfg.applyCta}</span>
                               </button>
                             </div>
                           ) : (
@@ -896,10 +1085,10 @@ export default function AimfPage({ onNavigate }) {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div>
                         <h2 className="font-serif text-2xl sm:text-3xl font-medium text-fg">
-                          Official AIMF Announcements &amp; Protocol Notices
+                          {cfg.announcementsTitle}
                         </h2>
                         <p className="text-sm text-fg-3 mt-1">
-                          Live updates regarding Atal Innovation Mission Forum pavilion allocations, investor deal rooms, and pitch schedules.
+                          {cfg.announcementsSub}
                         </p>
                       </div>
 
@@ -920,7 +1109,7 @@ export default function AimfPage({ onNavigate }) {
                     </div>
 
                     <div className="space-y-4">
-                      {AIMF_ANNOUNCEMENTS
+                      {cfg.announcements
                         .filter((a) => announcementFilter === 'All' || a.category === announcementFilter)
                         .map((ann) => (
                           <div key={ann.id} className="surface-card rounded-2xl p-6 sm:p-7 border border-line hover:border-gold-foil/30 transition-all shadow-sm">
@@ -962,7 +1151,7 @@ export default function AimfPage({ onNavigate }) {
                   <div className="space-y-8 animate-fade-in">
                     <div>
                       <h2 className="font-serif text-2xl sm:text-3xl font-medium text-fg">
-                        Atal Innovation Mission Forum Sessions &amp; Calendar
+                        {cfg.eventsTitle}
                       </h2>
                       <p className="text-sm text-fg-3 mt-1">
                         Confirmed plenaries, investor deal rooms, masterclasses, and networking sessions at Yashobhoomi, New Delhi.
@@ -970,7 +1159,7 @@ export default function AimfPage({ onNavigate }) {
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      {AIMF_UPCOMING_EVENTS.map((evt) => (
+                      {cfg.events.map((evt) => (
                         <div key={evt.id} className="surface-card rounded-2xl p-6 sm:p-7 border border-line hover:border-gold-foil/30 transition-all flex flex-col justify-between shadow-sm">
                           <div>
                             <div className="flex items-center justify-between gap-3 mb-3">
@@ -1050,10 +1239,10 @@ export default function AimfPage({ onNavigate }) {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div>
                         <h2 className="font-serif text-2xl sm:text-3xl font-medium text-fg">
-                          Apply for AIMF Startup &amp; Deal-Room Sessions
+                          {cfg.applyTitle}
                         </h2>
                         <p className="text-sm text-fg-3 mt-1">
-                          Direct access to bilateral investor deal rooms, main stage pitch slots, and AIMF showcase pods.
+                          {cfg.applySub}
                         </p>
                       </div>
                     </div>
@@ -1071,7 +1260,7 @@ export default function AimfPage({ onNavigate }) {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-line/60">
-                            {AIMF_APPLY_EVENTS.map((item) => {
+                            {cfg.applyEvents.map((item) => {
                               const isApplied = !!appliedEvents[item.id];
                               const appInfo = appliedEvents[item.id];
 
@@ -1174,7 +1363,7 @@ export default function AimfPage({ onNavigate }) {
                   ) : (
                     <form onSubmit={handleApplySubmit} className="space-y-5">
                       <div>
-                        <span className="text-xs font-mono uppercase tracking-wider text-gold-text">AIMF Opportunity Application</span>
+                        <span className="text-xs font-mono uppercase tracking-wider text-gold-text">{cfg.modalTag}</span>
                         <h3 className="mt-1 font-serif text-2xl sm:text-3xl font-medium text-fg leading-tight">
                           {selectedEvent.eventName}
                         </h3>
@@ -1269,7 +1458,7 @@ export default function AimfPage({ onNavigate }) {
                             <option value="Main Stage Pitching">Main Stage Live Pitch Slot (Grand Auditorium)</option>
                             <option value="VIP Networking Dinner">VIP Bilateral Founder-Investor Gala</option>
                             <option value="Corporate Structuring Masterclass">GCC Market Entry &amp; Licensing Workshop</option>
-                            <option value="Exhibition Stall Pod">AIMF Pavilion Demo Pod Allocation</option>
+                            <option value="Exhibition Stall Pod">{cfg.podOptionLabel}</option>
                           </select>
                         </div>
 

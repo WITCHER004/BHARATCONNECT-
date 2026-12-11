@@ -80,15 +80,16 @@ service cloud.firestore {
 
     // the record's reference must be the number the counter was moved to in the same write
     function takesNextRef(ref, code) {
-      return (code == 'AIMF' ? ref.matches('^BC\\.AIMF-[0-9]{5}$') : ref.matches('^BMF\\.BC-' + code + '-[0-9]{5}$'))
-        && getAfter(/databases/$(database)/documents/counters/$(code)).data.n == int(code == 'AIMF' ? ref.split('-')[1] : ref.split('-')[2]);
+      let customPrefix = code in ['AIMF', 'DPIIT'];
+      return (customPrefix ? ref.matches('^BC\\.' + code + '-[0-9]{5}$') : ref.matches('^BMF\\.BC-' + code + '-[0-9]{5}$'))
+        && getAfter(/databases/$(database)/documents/counters/$(code)).data.n == int(customPrefix ? ref.split('-')[1] : ref.split('-')[2]);
     }
 
     // ── Reference counters ──────────────────────────────
 
     match /counters/{code} {
-      allow get: if signedIn() && code in ['DGO', 'SEO', 'CBC', 'QRY', 'AIMF', 'EVA'];
-      allow create: if signedIn() && code in ['DGO', 'SEO', 'CBC', 'QRY', 'AIMF', 'EVA']
+      allow get: if signedIn() && code in ['DGO', 'SEO', 'CBC', 'QRY', 'AIMF', 'DPIIT', 'EVA'];
+      allow create: if signedIn() && code in ['DGO', 'SEO', 'CBC', 'QRY', 'AIMF', 'DPIIT', 'EVA']
         && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
       allow update: if signedIn()
         && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
@@ -112,9 +113,9 @@ service cloud.firestore {
           'name', 'email', 'organisation', 'country', 'detail', 'sector', 'phone',
           'designation', 'dealSize', 'b2b', 'visaLetter', 'payment', 'profile', 'details'
         ])
-        && d.type in ['delegate', 'startup', 'collaboration', 'aimf', 'event_app']
+        && d.type in ['delegate', 'startup', 'collaboration', 'aimf', 'dpiit', 'event_app']
         && d.ref == ref
-        && takesNextRef(ref, {'delegate': 'DGO', 'startup': 'SEO', 'collaboration': 'CBC', 'aimf': 'AIMF', 'event_app': 'EVA'}[d.type])
+        && takesNextRef(ref, {'delegate': 'DGO', 'startup': 'SEO', 'collaboration': 'CBC', 'aimf': 'AIMF', 'dpiit': 'DPIIT', 'event_app': 'EVA'}[d.type])
         && d.uid == request.auth.uid
         && d.status == 'pending'
         && d.submittedAt == request.time

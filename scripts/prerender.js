@@ -39,6 +39,16 @@ const PAGE_SEO = {
     desc: 'Complimentary startup registration for the Atal Innovation Mission Forum (AIMF) at Bharat Connect 2026, Yashobhoomi, New Delhi.',
     canonical: 'https://www.bharatconnect.live/aimf-register',
   },
+  dpiit: {
+    title: 'Collaboration with DPIIT Startup Program | Bharat Connect 2026',
+    desc: 'Complimentary hub and bilateral innovation accreditation for startups and businesses under Collaboration with DPIIT Startup Program at Bharat Connect 2026.',
+    canonical: 'https://www.bharatconnect.live/dpiit',
+  },
+  'dpiit-register': {
+    title: 'DPIIT Startup Program Collaboration Registration | Bharat Connect 2026',
+    desc: 'Register your startup or business under Collaboration with DPIIT Startup Program at Bharat Connect 2026, Yashobhoomi, New Delhi.',
+    canonical: 'https://www.bharatconnect.live/dpiit-register',
+  },
   startup: {
     title: 'Startup Showcase Application | Bharat Connect 2026',
     desc: 'Apply to showcase your startup and pitch to top Indian & Arab VCs, family offices, and sovereign wealth funds.',

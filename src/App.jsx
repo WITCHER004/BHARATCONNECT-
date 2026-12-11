@@ -18,8 +18,8 @@ import LoginPage from './pages/LoginPage';
 import AdminApp from './admin/AdminApp';
 import { PANEL_IDS } from './data/panels';
 
-const VALID_PAGES = ['home', 'schedule', 'exhibition', 'experience', 'aimf', 'aimf-register', 'register', 'startup', 'startups', 'collaborate', 'query', 'login', 'admin', ...PANEL_IDS];
-const TERMS_PORTAL_PAGES = ['register', 'startup', 'aimf', 'aimf-register', 'collaborate', 'exhibition', 'query'];
+const VALID_PAGES = ['home', 'schedule', 'exhibition', 'experience', 'aimf', 'aimf-register', 'dpiit', 'dpiit-register', 'register', 'startup', 'startups', 'collaborate', 'query', 'login', 'admin', ...PANEL_IDS];
+const TERMS_PORTAL_PAGES = ['register', 'startup', 'aimf', 'aimf-register', 'dpiit', 'dpiit-register', 'collaborate', 'exhibition', 'query'];
 
 const PAGE_SEO = {
   home: {
@@ -45,6 +45,14 @@ const PAGE_SEO = {
   'aimf-register': {
     title: 'AIMF Startup Registration | Bharat Connect 2026',
     desc: 'Complimentary startup registration for the Atal Innovation Mission Forum (AIMF) at Bharat Connect 2026, Yashobhoomi, New Delhi.',
+  },
+  dpiit: {
+    title: 'Collaboration with DPIIT Startup Program | Bharat Connect 2026',
+    desc: 'Complimentary hub and bilateral innovation accreditation for startups and businesses under Collaboration with DPIIT Startup Program at Bharat Connect 2026.',
+  },
+  'dpiit-register': {
+    title: 'DPIIT Startup Program Collaboration Registration | Bharat Connect 2026',
+    desc: 'Register your startup or business under Collaboration with DPIIT Startup Program at Bharat Connect 2026, Yashobhoomi, New Delhi.',
   },
   startup: {
     title: 'Startup Showcase Application | Bharat Connect 2026',
@@ -217,6 +225,7 @@ export default function App({ initialPage }) {
     register: 'Sign in or sign up to register for the event',
     collaborate: 'Sign in or sign up to submit a collaboration request',
     'aimf-register': 'Sign in or sign up to apply for AIMF accreditation',
+    'dpiit-register': 'Sign in or sign up to register under Collaboration with DPIIT Startup Program',
   };
 
   const navigate = (pageId) => {
@@ -293,6 +302,22 @@ export default function App({ initialPage }) {
           <AimfRegistrationPage
             onNavigate={navigate}
             onOpenRegister={handleOpenRegister}
+          />
+        )}
+
+        {activePage === 'dpiit' && (
+          <AimfPage
+            onNavigate={navigate}
+            onOpenRegister={handleOpenRegister}
+            variant="dpiit"
+          />
+        )}
+
+        {activePage === 'dpiit-register' && (
+          <AimfRegistrationPage
+            onNavigate={navigate}
+            onOpenRegister={handleOpenRegister}
+            variant="dpiit"
           />
         )}
 

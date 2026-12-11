@@ -138,3 +138,21 @@ test('startup directory: public read, admin-only write, public fields only', asy
   await assertSucceeds(setDoc(doc(asAdmin(), 'startupDirectory/s1'), card));
   await assertSucceeds(getDoc(doc(asNobody(), 'startupDirectory/s1')));
 });
+
+test('dpiit startup program registration uses BC.DPIIT-00001 ref and requires account', async () => {
+  const ref = 'BC.DPIIT-00001';
+  const payload = {
+    type: 'dpiit', uid: 'alice', status: 'pending', name: 'Alice Rao', email: 'alice@example.com',
+    organisation: 'DPIIT Labs', country: 'India', detail: 'DPIIT Startup Program', payment: 'Complimentary (₹0)',
+    ref, submittedAt: serverTimestamp(),
+  };
+  const b = writeBatch(asUser('alice'));
+  b.set(doc(asUser('alice'), 'counters', 'DPIIT'), { n: 1 });
+  b.set(doc(asUser('alice'), 'registrations', ref), payload);
+  await assertSucceeds(b.commit());
+
+  const bAnon = writeBatch(asAnon('anon1'));
+  bAnon.set(doc(asAnon('anon1'), 'counters', 'DPIIT'), { n: 2 });
+  bAnon.set(doc(asAnon('anon1'), 'registrations', 'BC.DPIIT-00002'), { ...payload, uid: 'anon1', ref: 'BC.DPIIT-00002' });
+  await assertFails(bAnon.commit());
+});

@@ -25,13 +25,14 @@ export const TYPES = {
   delegate: { label: 'Delegate pass', short: 'Delegates', color: '#5B8DEF', approvable: true },
   startup: { label: 'Startup showcase', short: 'Startups', color: '#D9604A', approvable: true },
   aimf: { label: 'AIMF accreditation', short: 'AIMF', color: '#B98A3A', approvable: true },
+  dpiit: { label: 'DPIIT Startup Program', short: 'DPIIT', color: '#10B981', approvable: true },
   collaboration: { label: 'Collaboration', short: 'Collaborations', color: '#2FA58C', approvable: true },
   panel: { label: 'Panel application', short: 'Panels', color: '#B98A3A', approvable: true },
   event_app: { label: 'Event application', short: 'Event Apps', color: '#9D6DE3', approvable: true },
   query: { label: 'Inquiry', short: 'Inquiries', color: '#8A9E97', approvable: false },
 };
 
-export const TYPE_ORDER = ['delegate', 'startup', 'aimf', 'collaboration', 'panel', 'event_app'];
+export const TYPE_ORDER = ['delegate', 'startup', 'aimf', 'dpiit', 'collaboration', 'panel', 'event_app'];
 
 export const STATUS = {
   pending: { label: 'Pending', color: '#FAB219' },
@@ -39,7 +40,7 @@ export const STATUS = {
   declined: { label: 'Declined', color: '#D03B3B' },
 };
 
-const REF_CODES = { delegate: 'DGO', startup: 'SEO', aimf: 'AIMF', collaboration: 'CBC', query: 'QRY', event_app: 'EVA' };
+const REF_CODES = { delegate: 'DGO', startup: 'SEO', aimf: 'AIMF', dpiit: 'DPIIT', collaboration: 'CBC', query: 'QRY', event_app: 'EVA' };
 
 /* ── Writing (called by the site) ──────────────────── */
 
@@ -53,8 +54,8 @@ async function saveWithRef(kind, record) {
     const counter = doc(db, 'counters', code);
     const snap = await tx.get(counter);
     const n = (snap.exists() ? snap.data().n : 0) + 1;
-    const ref = kind === 'aimf'
-      ? `BC.AIMF-${String(n).padStart(5, '0')}`
+    const ref = (kind === 'aimf' || kind === 'dpiit')
+      ? `BC.${code}-${String(n).padStart(5, '0')}`
       : `BMF.BC-${code}-${String(n).padStart(5, '0')}`;
     tx.set(counter, { n });
     tx.set(doc(db, coll, ref), {
@@ -310,8 +311,8 @@ export function watchStartupDirectory(cb) {
   );
 }
 
-/* Startups belonging specifically to the signed-in user (filtered by UID / linked account email) */
-export function watchMyStartups(user, cb) {
+/* Shared helper to watch the signed-in user's registrations filtered by type */
+function watchMyRegistrationsByType(user, targetType, cb) {
   if (!user || (!user.uid && !user.email)) {
     cb([]);
     return () => {};
@@ -321,7 +322,7 @@ export function watchMyStartups(user, cb) {
   const map = new Map();
 
   const emit = () => {
-    const list = Array.from(map.values()).filter((r) => r.type === 'startup');
+    const list = Array.from(map.values()).filter((r) => r.type === targetType);
     cb(list);
   };
 
@@ -332,7 +333,7 @@ export function watchMyStartups(user, cb) {
         (snap) => {
           snap.docs.forEach((d) => {
             const rec = toRecord(d, 'registrations');
-            if (rec.type === 'startup') map.set(d.id, rec);
+            if (rec.type === targetType) map.set(d.id, rec);
           });
           emit();
         },
@@ -348,7 +349,7 @@ export function watchMyStartups(user, cb) {
         (snap) => {
           snap.docs.forEach((d) => {
             const rec = toRecord(d, 'registrations');
-            if (rec.type === 'startup') map.set(d.id, rec);
+            if (rec.type === targetType) map.set(d.id, rec);
           });
           emit();
         },
@@ -360,110 +361,26 @@ export function watchMyStartups(user, cb) {
   return () => {
     unsubs.forEach((u) => u());
   };
+}
+
+/* Startups belonging specifically to the signed-in user (filtered by UID / linked account email) */
+export function watchMyStartups(user, cb) {
+  return watchMyRegistrationsByType(user, 'startup', cb);
 }
 
 /* Event applications belonging specifically to the signed-in user */
 export function watchMyEventApplications(user, cb) {
-  if (!user || (!user.uid && !user.email)) {
-    cb([]);
-    return () => {};
-  }
-
-  const unsubs = [];
-  const map = new Map();
-
-  const emit = () => {
-    const list = Array.from(map.values()).filter((r) => r.type === 'event_app');
-    cb(list);
-  };
-
-  if (user.uid) {
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, 'registrations'), where('uid', '==', user.uid)),
-        (snap) => {
-          snap.docs.forEach((d) => {
-            const rec = toRecord(d, 'registrations');
-            if (rec.type === 'event_app') map.set(d.id, rec);
-          });
-          emit();
-        },
-        () => emit()
-      )
-    );
-  }
-
-  if (user.email) {
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, 'registrations'), where('accountEmail', '==', user.email)),
-        (snap) => {
-          snap.docs.forEach((d) => {
-            const rec = toRecord(d, 'registrations');
-            if (rec.type === 'event_app') map.set(d.id, rec);
-          });
-          emit();
-        },
-        () => emit()
-      )
-    );
-  }
-
-  return () => {
-    unsubs.forEach((u) => u());
-  };
+  return watchMyRegistrationsByType(user, 'event_app', cb);
 }
 
 /* AIMF accreditations belonging specifically to the signed-in user (filtered by UID / linked account email) */
 export function watchMyAimfAccreditations(user, cb) {
-  if (!user || (!user.uid && !user.email)) {
-    cb([]);
-    return () => {};
-  }
+  return watchMyRegistrationsByType(user, 'aimf', cb);
+}
 
-  const unsubs = [];
-  const map = new Map();
-
-  const emit = () => {
-    const list = Array.from(map.values()).filter((r) => r.type === 'aimf');
-    cb(list);
-  };
-
-  if (user.uid) {
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, 'registrations'), where('uid', '==', user.uid)),
-        (snap) => {
-          snap.docs.forEach((d) => {
-            const rec = toRecord(d, 'registrations');
-            if (rec.type === 'aimf') map.set(d.id, rec);
-          });
-          emit();
-        },
-        () => emit()
-      )
-    );
-  }
-
-  if (user.email) {
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, 'registrations'), where('accountEmail', '==', user.email)),
-        (snap) => {
-          snap.docs.forEach((d) => {
-            const rec = toRecord(d, 'registrations');
-            if (rec.type === 'aimf') map.set(d.id, rec);
-          });
-          emit();
-        },
-        () => emit()
-      )
-    );
-  }
-
-  return () => {
-    unsubs.forEach((u) => u());
-  };
+/* DPIIT Startup Program accreditations belonging specifically to the signed-in user */
+export function watchMyDpiitAccreditations(user, cb) {
+  return watchMyRegistrationsByType(user, 'dpiit', cb);
 }
 
 /* ── Reading (used by the admin panel) ─────────────── */

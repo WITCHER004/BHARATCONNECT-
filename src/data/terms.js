@@ -75,6 +75,32 @@ export const PORTAL_TERMS = {
     legalNotice: 'By clicking "I Agree", you confirm adherence to the AIMF Participation Guidelines and Yashobhoomi venue security protocols.',
   },
 
+  dpiit: {
+    portalId: 'dpiit',
+    title: 'Collaboration with DPIIT Startup Program Terms',
+    subtitle: 'Guidelines for complimentary DPIIT Startup Program startup or business registration (₹0) and bilateral investor matchmaking.',
+    bullets: [
+      'DPIIT Startup Program registration is complimentary (₹0 fee / No payment required) and grants a unique Accreditation ID (BC.DPIIT-00001 onwards).',
+      'Registration grants eligibility for the DPIIT Startup Program Pavilion, plenaries, and bilateral Indo-Arab investor deal rooms.',
+      'Stall allocations and pitch slots are subject to sectoral vetting and scheduling by the Secretariat.',
+      'Founders and businesses retain full proprietary rights and intellectual property over pitches, patents, and disclosures. The Secretariat does not claim equity or IP rights.',
+    ],
+    legalNotice: 'By clicking "I Agree", you confirm adherence to the DPIIT Startup Program Participation Guidelines and Yashobhoomi venue security protocols.',
+  },
+
+  'dpiit-register': {
+    portalId: 'dpiit-register',
+    title: 'Collaboration with DPIIT Startup Program Terms',
+    subtitle: 'Guidelines for complimentary DPIIT Startup Program startup or business registration (₹0) and bilateral investor matchmaking.',
+    bullets: [
+      'DPIIT Startup Program registration is complimentary (₹0 fee / No payment required) and grants a unique Accreditation ID (BC.DPIIT-00001 onwards).',
+      'Registration grants eligibility for the DPIIT Startup Program Pavilion, plenaries, and bilateral Indo-Arab investor deal rooms.',
+      'Stall allocations and pitch slots are subject to sectoral vetting and scheduling by the Secretariat.',
+      'Founders and businesses retain full proprietary rights and intellectual property over pitches, patents, and disclosures. The Secretariat does not claim equity or IP rights.',
+    ],
+    legalNotice: 'By clicking "I Agree", you confirm adherence to the DPIIT Startup Program Participation Guidelines and Yashobhoomi venue security protocols.',
+  },
+
   collaborate: {
     portalId: 'collaborate',
     title: 'Summit Collaboration & Sovereign Directorate Agreement',

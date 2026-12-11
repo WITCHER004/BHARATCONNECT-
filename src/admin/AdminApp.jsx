@@ -34,6 +34,7 @@ const VIEWS = [
   { id: 'approvals', label: 'Approvals', icon: ClipboardCheck },
   { id: 'startup', label: 'Startup Registrations', icon: Rocket },
   { id: 'aimf', label: 'AIMF Registrations', icon: Sparkles },
+  { id: 'dpiit', label: 'DPIIT Registrations', icon: Building2 },
   { id: 'users', label: 'Registered Users', icon: Users },
   { id: 'queries', label: 'Query Desk', icon: HelpCircle },
   { id: 'terms', label: 'Terms & Conditions', icon: ShieldCheck },
@@ -359,6 +360,8 @@ function AdminAppInner() {
   const startupPendingCount = startupList.filter((r) => r && r.status === 'pending').length;
   const aimfList = (registrations || []).filter((r) => r && r.type === 'aimf');
   const aimfPendingCount = aimfList.filter((r) => r && r.status === 'pending').length;
+  const dpiitList = (registrations || []).filter((r) => r && r.type === 'dpiit');
+  const dpiitPendingCount = dpiitList.filter((r) => r && r.status === 'pending').length;
   const flaggedUsersCount = (users || []).filter((u) => u && u.flagged).length;
   const openQueriesCount = (queries || []).filter((q) => q && (q.status === 'received' || q.status === 'in-progress')).length;
   const flaggedQueriesCount = (queries || []).filter((q) => q && q.flagged).length;
@@ -404,6 +407,16 @@ function AdminAppInner() {
                 title={aimfPendingCount > 0 ? `${aimfPendingCount} pending review` : `${aimfList.length} AIMF accreditations`}
               >
                 {aimfPendingCount > 0 ? aimfPendingCount : aimfList.length}
+              </span>
+            )}
+            {v.id === 'dpiit' && (
+              <span
+                className={`ml-auto min-w-6 h-6 px-1.5 rounded-full text-xs font-semibold flex items-center justify-center tabular-nums ${
+                  dpiitPendingCount > 0 ? 'bg-[#FAB219]/15 text-[#FAB219]' : 'bg-surface-3 border border-line text-gold-text'
+                }`}
+                title={dpiitPendingCount > 0 ? `${dpiitPendingCount} pending review` : `${dpiitList.length} DPIIT registrations`}
+              >
+                {dpiitPendingCount > 0 ? dpiitPendingCount : dpiitList.length}
               </span>
             )}
             {v.id === 'users' && flaggedUsersCount > 0 && (
@@ -549,6 +562,14 @@ function AdminAppInner() {
                 onToggleFlag={handleToggleFlag}
               />
             )}
+            {view === 'dpiit' && (
+              <PortalRegistrationsDesk
+                registrations={dpiitList}
+                config={PORTAL_DESK_CONFIG.dpiit}
+                onOpen={setSelected}
+                onToggleFlag={handleToggleFlag}
+              />
+            )}
             {view === 'users' && (
               <RegisteredUsers
                 users={users}
@@ -674,11 +695,14 @@ export function Overview({ registrations = [], users = [], queries = [], consent
 
   const aimfList = (registrations || []).filter((r) => r && r.type === 'aimf');
   const aimfPending = aimfList.filter((r) => r && r.status === 'pending').length;
+  const dpiitList = (registrations || []).filter((r) => r && r.type === 'dpiit');
+  const dpiitPending = dpiitList.filter((r) => r && r.status === 'pending').length;
 
   const tiles = [
     { label: 'Registered Users', value: users.length, caption: `${approvable.length} conclave accreditations`, spark: regSpark, onClick: () => go('users') },
     { label: 'Awaiting review', value: pending, caption: pending ? 'need a decision' : 'queue is clear', accent: '#FAB219', onClick: () => go('approvals') },
     { label: 'Atal Innovation Mission Forum', value: aimfList.length, caption: aimfPending ? `${aimfPending} pending review` : 'AIMF registrations', accent: aimfPending ? '#FAB219' : undefined, onClick: () => go('aimf') },
+    { label: 'DPIIT Startup Program', value: dpiitList.length, caption: dpiitPending ? `${dpiitPending} pending review` : 'DPIIT registrations', accent: dpiitPending ? '#FAB219' : undefined, onClick: () => go('dpiit') },
     { label: 'Query Desk', value: openQueries, suffix: ` / ${queries.length}`, caption: `${openQueries} inquiries pending response`, onClick: () => go('queries'), accent: openQueries ? '#FAB219' : undefined },
     { label: 'Terms & Conditions', value: agreedConsents, suffix: ` / ${consents.length}`, caption: `${disagreedConsents} disagreements logged`, onClick: () => go('terms'), accent: disagreedConsents ? '#D03B3B' : '#0CA30C' },
     { label: 'Flagged for review', value: flaggedCount, caption: flaggedCount ? 'requires administrative attention' : 'no flagged items', accent: flaggedCount ? '#FAB219' : undefined, onClick: () => go('users') },
@@ -1137,6 +1161,12 @@ function RegisteredUsers({ users, onOpen, onToggleFlag }) {
               className={`h-8 px-3 rounded-lg text-xs font-medium cursor-pointer transition-colors ${tab === 'aimf' ? 'bg-surface-3 text-fg' : 'text-fg-3 hover:text-fg'}`}
             >
               AIMF
+            </button>
+            <button
+              onClick={() => setTab('dpiit')}
+              className={`h-8 px-3 rounded-lg text-xs font-medium cursor-pointer transition-colors ${tab === 'dpiit' ? 'bg-surface-3 text-fg' : 'text-fg-3 hover:text-fg'}`}
+            >
+              DPIIT
             </button>
             <button
               onClick={() => setTab('collaboration')}
@@ -2265,6 +2295,24 @@ const PORTAL_DESK_CONFIG = {
     emailLabel: (count) => `Email Applicants (${count})`,
     emailTitle: (count) => (count ? `Email announcement in Gmail to ${count} active AIMF applicant${count === 1 ? '' : 's'}` : 'Open AIMF Gmail composer'),
     useAimfModal: true,
+  },
+  dpiit: {
+    type: 'dpiit',
+    heading: 'DPIIT Startup Program Registrations',
+    subtitle: 'Collaboration with DPIIT Startup Program complimentary startup & business accreditations.',
+    totalLabel: 'Total DPIIT Applications',
+    idCol: 'Accreditation ID',
+    orgCol: 'Startup / Business',
+    detailCol: 'Category / Brand',
+    defaultDetail: 'DPIIT Startup Program',
+    csvPrefix: 'bharat-connect-dpiit-registrations',
+    noun: 'DPIIT',
+    emptyText: 'No DPIIT registrations match these filters.',
+    approveTitle: (name) => `Approve DPIIT registration for ${name}`,
+    declineTitle: (name) => `Decline DPIIT registration for ${name}`,
+    emailLabel: (count) => `Email Applicants (${count})`,
+    emailTitle: (count) => (count ? `Open Gmail compose for ${count} active DPIIT applicant${count === 1 ? '' : 's'}` : 'No active DPIIT emails'),
+    useAimfModal: false,
   },
   startup: {
     type: 'startup',

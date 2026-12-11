@@ -2,35 +2,85 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, Copy, ExternalLink, FileText, Mail, Phone, Globe, ArrowLeft, ArrowRight, Printer, CheckCircle2,
 } from 'lucide-react';
-import {
-  TERMS_URL, ORGANISER, EVENT, DOCUMENTS,
-  DESIGNATIONS, ENTITY_TYPES, SECTORS, STAGES, DPIIT_STATUS, HEARD_FROM,
-  TERMS_TEXT, DECLARATION_AUTHORITY, DECLARATION_DATA, VALIDATION,
-} from '../data/aimfForm';
+import * as aimfForm from '../data/aimfForm';
+import * as dpiitForm from '../data/dpiitForm';
 import SignInGate from '../auth/SignInGate';
 import { useAuth } from '../auth/AuthContext';
-import { submitRegistration, watchMyAimfAccreditations } from '../data/registry';
+import { submitRegistration, watchMyAimfAccreditations, watchMyDpiitAccreditations } from '../data/registry';
 import { sendFormSubmissionEmail } from '../data/mailer';
 import AimfPage from './AimfPage';
 
-const DRAFT_KEY = 'bc-aimf-draft';
 const ICON = { className: 'w-4 h-4', strokeWidth: 1.5 };
 
-// Exact copy of Startup registration steps without the Registration fee (payment) step
-const STEPS = [
-  { id: 'event', label: 'The event' },
-  { id: 'founder', label: 'Applicant details' },
-  { id: 'startup', label: 'Startup details' },
-  { id: 'legal', label: 'Legal and compliance' },
-  { id: 'pitch', label: 'Pitch materials' },
-  { id: 'terms', label: 'Terms and conditions' },
-  { id: 'declaration', label: 'Declaration' },
-  { id: 'review', label: 'Review and submit' },
-];
+const REG_PROFILES = {
+  aimf: {
+    form: aimfForm,
+    draftKey: 'bc-aimf-draft',
+    lastIdKey: 'bc-aimf-last-id',
+    watcher: watchMyAimfAccreditations,
+    submitType: 'aimf',
+    prefix: 'BC.AIMF',
+    sampleId: 'BC.AIMF-00001',
+    formId: 'aimf-form',
+    detailPrefix: 'AIMF startup showcase',
+    pavilionName: 'AIMF Pavilion',
+    heroTitlePrefix: 'Register your startup for the',
+    heroTitleHighlight: 'Atal Innovation Mission Forum (AIMF)',
+    heroDesc: (orgName) =>
+      `Complimentary registration makes your startup eligible for invitations to upcoming events of ${orgName}, including the Atal Innovation Mission Forum at the Bharat-Arab Business Conclave, where you may present your venture to investors and key stakeholders.`,
+    gateTitle: 'Sign in to register for AIMF',
+    gateReason: 'AIMF registration needs an account (Google, Apple, or email), so your application and unique Registration ID [BC.AIMF-numbers] stay tied to you.',
+    portalType: 'aimf',
+    receivedTitle: 'AIMF Registration Received!',
+    welcomePortal: 'Welcome to your AIMF Portal.',
+    returnDashboard: 'Return to AIMF Dashboard',
+    registerAnotherLabel: 'Register Another Startup',
+    confirmedHeading: 'Startup Accredited (AIMF)',
+    idLabel: 'AIMF accreditation ID',
+    idDesc: 'Your unique alphanumeric identifier [BC.AIMF-numbers] for the Atal Innovation Mission Forum.',
+    eventNote: 'AIMF registration is complimentary (₹0), and each event\'s participation criteria and terms are shared after successful registration.',
+    legalIntro: 'This information is used only to verify your startup registration under AIMF. Please do not provide any personal identity numbers or sensitive identification details of the founders.',
+    pitchIntro: 'These help us present your startup to investors at the right event. For Google Drive links, set sharing to “Anyone with the link can view”.',
+    stepStartupLabel: 'Startup details',
+    reviewEntityTitle: 'Startup',
+  },
+  dpiit: {
+    form: dpiitForm,
+    draftKey: 'bc-dpiit-draft',
+    lastIdKey: 'bc-dpiit-last-id',
+    watcher: watchMyDpiitAccreditations,
+    submitType: 'dpiit',
+    prefix: 'BC.DPIIT',
+    sampleId: 'BC.DPIIT-00001',
+    formId: 'dpiit-form',
+    detailPrefix: 'DPIIT Startup Program',
+    pavilionName: 'DPIIT Startup Pavilion',
+    heroTitlePrefix: 'Register for',
+    heroTitleHighlight: 'Collaboration with DPIIT Startup Program',
+    heroDesc: () =>
+      'Please fill this form to register your startup or business under Collaboration with DPIIT Startup Program at Bharat Connect 2026 (Bharat-Arab Business Conclave), Yashobhoomi, New Delhi.',
+    gateTitle: 'Sign in to register for DPIIT Startup Program',
+    gateReason: 'Collaboration with DPIIT Startup Program needs an account (Google, Apple, or email), so your startup or business application and unique Registration ID [BC.DPIIT-numbers] stay tied to you.',
+    portalType: 'dpiit',
+    receivedTitle: 'DPIIT Collaboration Registration Received!',
+    welcomePortal: 'Welcome to your DPIIT Collaboration Portal.',
+    returnDashboard: 'Return to DPIIT Dashboard',
+    registerAnotherLabel: 'Register Another Startup / Business',
+    confirmedHeading: 'Accredited (DPIIT Startup Program)',
+    idLabel: 'DPIIT accreditation ID',
+    idDesc: 'Your unique alphanumeric identifier [BC.DPIIT-numbers] for Collaboration with DPIIT Startup Program.',
+    eventNote: 'Please fill this form to register your startup or business. Collaboration with DPIIT Startup Program registration is complimentary (₹0), and event criteria are shared after registration.',
+    legalIntro: 'This information is used only to verify your startup or business registration under Collaboration with DPIIT Startup Program. Please do not provide any personal identity numbers of founders.',
+    pitchIntro: 'These help us present your startup or business to investors and bilateral partners. For Google Drive links, set sharing to “Anyone with the link can view”.',
+    stepStartupLabel: 'Startup / Business details',
+    reviewEntityTitle: 'Startup / Business',
+  },
+};
 
 const EMPTY = {
   email: '',
   fullName: '', designation: '', designationOther: '', commEmail: '', phone: '', address: '',
+  applicantCategory: 'Startup',
   entityName: '', brandNames: '', entityType: '', incorporationDate: '', sectors: [], sectorOther: '',
   stage: '', website: '', pitch: '', description: '',
   pan: '', regNumber: '', gstin: '', dpiitStatus: '', dpiitNumber: '', dpiitCertificate: '',
@@ -42,11 +92,11 @@ const EMPTY = {
 const today = () => new Date().toISOString().slice(0, 10);
 const words = (s) => (s?.trim() ? s.trim().split(/\s+/).length : 0);
 
-const VALID_SECTOR_VALUES = new Set([...SECTORS.map((s) => s.value), '__other']);
+const VALID_SECTOR_VALUES = new Set([...aimfForm.SECTORS.map((s) => s.value), '__other']);
 
-function loadDraft() {
+function loadDraft(draftKey) {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
+    const raw = localStorage.getItem(draftKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return {
@@ -61,12 +111,13 @@ function loadDraft() {
 
 /* ── validation, per step ───────────────────────────── */
 
-function validateStep(step, v) {
+function validateStep(step, v, steps) {
   const e = {};
+  const VALIDATION = aimfForm.VALIDATION;
   const req = (k, msg = 'This field is required') => { if (!String(v[k] ?? '').trim()) e[k] = msg; };
   const url = (k) => { if (v[k]?.trim() && !VALIDATION.url.test(v[k].trim())) e[k] = 'Please enter a valid link starting with https://'; };
 
-  switch (STEPS[step].id) {
+  switch (steps[step].id) {
     case 'event':
       req('email');
       if (v.email && !VALIDATION.email.test(v.email.trim())) e.email = 'Please enter a valid email address';
@@ -242,23 +293,41 @@ function StepTitle({ title, intro }) {
 
 /* ── the portal ─────────────────────────────────────── */
 
-export default function AimfRegistrationPage({ onNavigate }) {
+export default function AimfRegistrationPage({ onNavigate, variant = 'aimf' }) {
+  const cfg = REG_PROFILES[variant] || REG_PROFILES.aimf;
+  const {
+    TERMS_URL, ORGANISER, EVENT, DOCUMENTS,
+    DESIGNATIONS, ENTITY_TYPES, SECTORS, STAGES, DPIIT_STATUS, HEARD_FROM,
+    TERMS_TEXT, DECLARATION_AUTHORITY, DECLARATION_DATA, VALIDATION,
+  } = cfg.form;
+
+  const STEPS = useMemo(() => [
+    { id: 'event', label: 'The event' },
+    { id: 'founder', label: 'Applicant details' },
+    { id: 'startup', label: cfg.stepStartupLabel },
+    { id: 'legal', label: 'Legal and compliance' },
+    { id: 'pitch', label: 'Pitch materials' },
+    { id: 'terms', label: 'Terms and conditions' },
+    { id: 'declaration', label: 'Declaration' },
+    { id: 'review', label: 'Review and submit' },
+  ], [cfg.stepStartupLabel]);
+
   const { user } = useAuth();
   const [myAccreditations, setMyAccreditations] = useState([]);
-  const [formOpen, setFormOpen] = useState(() => !!loadDraft());
-  const [values, setValues] = useState(() => loadDraft() ?? EMPTY);
+  const [formOpen, setFormOpen] = useState(() => !!loadDraft(cfg.draftKey));
+  const [values, setValues] = useState(() => loadDraft(cfg.draftKey) ?? EMPTY);
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState('idle'); // idle | sending | sent | failed
   const [assignedId, setAssignedId] = useState(() => {
     try {
-      return localStorage.getItem('bc-aimf-last-id') || '';
+      return localStorage.getItem(cfg.lastIdKey) || '';
     } catch {
       return '';
     }
   });
   const [copiedId, setCopiedId] = useState(false);
-  const [hasDraft] = useState(() => { const d = loadDraft(); return !!(d && (d.email || d.fullName || d.entityName)); });
+  const [hasDraft] = useState(() => { const d = loadDraft(cfg.draftKey); return !!(d && (d.email || d.fullName || d.entityName)); });
   const panelRef = useRef(null);
 
   useEffect(() => {
@@ -266,15 +335,15 @@ export default function AimfRegistrationPage({ onNavigate }) {
       setMyAccreditations([]);
       return undefined;
     }
-    return watchMyAimfAccreditations(user, (list) => {
+    return cfg.watcher(user, (list) => {
       setMyAccreditations(list);
-      if (list.length > 0 && !loadDraft()) {
+      if (list.length > 0 && !loadDraft(cfg.draftKey)) {
         setFormOpen(false);
       } else if (list.length === 0) {
         setFormOpen(true);
       }
     });
-  }, [user]);
+  }, [user, cfg]);
 
   const copyId = async (idText) => {
     try {
@@ -292,8 +361,8 @@ export default function AimfRegistrationPage({ onNavigate }) {
   // save progress as they type
   useEffect(() => {
     if (status === 'sent') return;
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(values)); } catch { /* storage unavailable */ }
-  }, [values, status]);
+    try { localStorage.setItem(cfg.draftKey, JSON.stringify(values)); } catch { /* storage unavailable */ }
+  }, [values, status, cfg.draftKey]);
 
   // carry the first email into the communication email
   useEffect(() => {
@@ -307,7 +376,7 @@ export default function AimfRegistrationPage({ onNavigate }) {
   };
 
   const next = () => {
-    const e = validateStep(step, values);
+    const e = validateStep(step, values, STEPS);
     if (Object.keys(e).length) {
       setErrors(e);
       requestAnimationFrame(() => {
@@ -322,25 +391,27 @@ export default function AimfRegistrationPage({ onNavigate }) {
 
   const reachable = useMemo(() => {
     let i = 0;
-    while (i < STEPS.length - 1 && !Object.keys(validateStep(i, values)).length) i++;
+    while (i < STEPS.length - 1 && !Object.keys(validateStep(i, values, STEPS)).length) i++;
     return i;
-  }, [values]);
+  }, [values, STEPS]);
 
   const submit = async () => {
     for (let i = 0; i < STEPS.length - 1; i++) {
-      const e = validateStep(i, values);
+      const e = validateStep(i, values, STEPS);
       if (Object.keys(e).length) { setStep(i); setErrors(e); return; }
     }
     setStatus('sending');
     const sectors = values.sectors.map((s) => (s === '__other' && values.sectorOther ? values.sectorOther : s));
     let uniqueId;
     try {
-      uniqueId = await submitRegistration('aimf', {
+      uniqueId = await submitRegistration(cfg.submitType, {
         name: values.fullName,
         email: values.commEmail || values.email,
         organisation: values.entityName || values.brandNames,
         country: 'India',
-        detail: values.brandNames ? `Brand: ${values.brandNames}` : 'AIMF startup showcase',
+        detail: values.brandNames
+          ? `${variant === 'dpiit' ? `${values.applicantCategory || 'Startup'} · ` : ''}Brand: ${values.brandNames}`
+          : cfg.detailPrefix,
         sector: sectors.join(', '),
         phone: values.phone,
         payment: 'Complimentary (₹0)',
@@ -357,10 +428,10 @@ export default function AimfRegistrationPage({ onNavigate }) {
       values.commEmail || values.email || user?.email,
     );
     setAssignedId(uniqueId);
-    try { localStorage.setItem('bc-aimf-last-id', uniqueId); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(cfg.lastIdKey, uniqueId); } catch { /* storage unavailable */ }
     setStatus('sent');
     setFormOpen(false);
-    try { localStorage.removeItem(DRAFT_KEY); } catch { /* storage unavailable */ }
+    try { localStorage.removeItem(cfg.draftKey); } catch { /* storage unavailable */ }
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
   };
 
@@ -369,7 +440,7 @@ export default function AimfRegistrationPage({ onNavigate }) {
     setValues(EMPTY);
     setErrors({});
     setStep(0);
-    try { localStorage.removeItem(DRAFT_KEY); } catch { /* storage unavailable */ }
+    try { localStorage.removeItem(cfg.draftKey); } catch { /* storage unavailable */ }
   };
 
   const v = values;
@@ -398,8 +469,7 @@ export default function AimfRegistrationPage({ onNavigate }) {
                   <div><dt className="text-fg-3">Admission</dt><dd className="mt-1 text-gold-text font-semibold">{EVENT.admission}</dd></div>
                 </dl>
                 <p className="mt-6 text-sm text-fg-2 leading-relaxed">
-                  Registered startups receive full details of this event and of other upcoming events of {ORGANISER.name}.
-                  AIMF registration is complimentary (₹0), and each event's participation criteria and terms are shared after successful registration.
+                  {cfg.eventNote}
                 </p>
               </div>
             </div>
@@ -452,7 +522,7 @@ export default function AimfRegistrationPage({ onNavigate }) {
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <Text id="commEmail" label="Email address for communication" required type="email" autoComplete="email"
-                  hint="Your unique Registration ID (BC.AIMF-numbers) and all official communications will be sent to this address"
+                  hint={`Your unique Registration ID (${cfg.prefix}-numbers) and all official communications will be sent to this address`}
                   value={v.commEmail} onChange={set('commEmail')} error={errors.commEmail} />
                 <Text id="phone" label="Phone / WhatsApp number" required type="tel" autoComplete="tel" placeholder="+91 98765 43210"
                   hint="Include the country code if outside India" value={v.phone} onChange={set('phone')} error={errors.phone} />
@@ -467,8 +537,20 @@ export default function AimfRegistrationPage({ onNavigate }) {
       case 'startup':
         return (
           <>
-            <StepTitle title="Startup details" />
+            <StepTitle title={cfg.stepStartupLabel} />
             <div className="grid grid-cols-1 gap-6">
+              {variant === 'dpiit' && (
+                <Choice
+                  id="applicantCategory"
+                  label="Registration category (startup or business)"
+                  required
+                  columns={2}
+                  options={dpiitForm.REGISTRATION_CATEGORIES}
+                  value={v.applicantCategory}
+                  onChange={set('applicantCategory')}
+                  error={errors.applicantCategory}
+                />
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <Text id="entityName" label="Business entity name" required autoComplete="organization"
                   hint="As it appears in your certificate of incorporation or registration"
@@ -546,7 +628,7 @@ export default function AimfRegistrationPage({ onNavigate }) {
           <>
             <StepTitle
               title="Legal and compliance"
-              intro="This information is used only to verify your startup registration under AIMF. Please do not provide any personal identity numbers or sensitive identification details of the founders."
+              intro={cfg.legalIntro}
             />
             <div className="grid grid-cols-1 gap-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -581,7 +663,7 @@ export default function AimfRegistrationPage({ onNavigate }) {
       case 'pitch':
         return (
           <>
-            <StepTitle title="Pitch materials" intro="These help us present your startup to investors at the right event. For Google Drive links, set sharing to “Anyone with the link can view”." />
+            <StepTitle title="Pitch materials" intro={cfg.pitchIntro} />
             <div className="grid grid-cols-1 gap-6">
               <Text id="pitchDeck" label="Pitch deck (Google Drive link)" type="url" placeholder="https://drive.google.com/…"
                 value={v.pitchDeck} onChange={set('pitchDeck')} error={errors.pitchDeck} />
@@ -653,7 +735,7 @@ export default function AimfRegistrationPage({ onNavigate }) {
         const groups = [
           { step: 0, title: 'Contact', rows: [['Email', v.email]] },
           { step: 1, title: 'Applicant', rows: [['Name', v.fullName], ['Designation', designation], ['Email for communication', v.commEmail], ['Phone', v.phone], ['Address', v.address]] },
-          { step: 2, title: 'Startup', rows: [['Entity', v.entityName], ['Brands', v.brandNames], ['Type', v.entityType], ['Incorporated', v.incorporationDate], ['Sectors', sectors.join(', ')], ['Stage', v.stage], ['Website', v.website], ['Pitch', v.pitch], ['Description', v.description]] },
+          { step: 2, title: cfg.reviewEntityTitle, rows: [...(variant === 'dpiit' ? [['Category', v.applicantCategory]] : []), ['Entity', v.entityName], ['Brands', v.brandNames], ['Type', v.entityType], ['Incorporated', v.incorporationDate], ['Sectors', sectors.join(', ')], ['Stage', v.stage], ['Website', v.website], ['Pitch', v.pitch], ['Description', v.description]] },
           { step: 3, title: 'Legal', rows: [['PAN', v.pan], ['CIN / LLPIN', v.regNumber], ['GSTIN', v.gstin], ['DPIIT', v.dpiitStatus], ['DPIIT number', v.dpiitStatus !== 'Not applied' ? v.dpiitNumber : ''], ['DPIIT certificate', v.dpiitStatus !== 'Not applied' ? v.dpiitCertificate : '']] },
           { step: 4, title: 'Pitch materials', rows: [['Pitch deck', v.pitchDeck], ['Demo video', v.demoVideo], ['Product images', v.productImages], ['IP held', v.ipHeld], ['IP details', v.ipHeld === 'Yes' ? v.ipDetails : '']] },
         ];
@@ -690,8 +772,8 @@ export default function AimfRegistrationPage({ onNavigate }) {
                     <h4 className="text-sm font-medium text-fg">Official Registration ID Allocation</h4>
                     <p className="mt-1 text-xs text-fg-2 leading-relaxed">
                       Upon submission, your venture will be instantly assigned a permanent alphanumeric Accreditation ID formatted as{' '}
-                      <span className="font-mono text-gold-text font-semibold">[BC.AIMF-numbers]</span> (starting sequentially from{' '}
-                      <span className="font-mono text-fg font-semibold">BC.AIMF-00001</span>). This registration is complimentary (₹0) and remains valid for 2 years across 5 flagship events of {ORGANISER.name}.
+                      <span className="font-mono text-gold-text font-semibold">[{cfg.prefix}-numbers]</span> (starting sequentially from{' '}
+                      <span className="font-mono text-fg font-semibold">{cfg.sampleId}</span>). This registration is complimentary (₹0) and remains valid for 2 years across 5 flagship events of {ORGANISER.name}.
                     </p>
                   </div>
                 </div>
@@ -719,21 +801,20 @@ export default function AimfRegistrationPage({ onNavigate }) {
           <p className="ref-line text-gold-text flex flex-wrap items-center gap-x-2">
             <span>18 to 19 Dec 2026</span>
             <span className="text-line-strong">/</span>
-            <span>AIMF Pavilion</span>
+            <span>{cfg.pavilionName}</span>
             <span className="text-line-strong">/</span>
             <span>Yashobhoomi, New Delhi</span>
           </p>
           <h1 className="mt-4 font-serif text-4xl sm:text-5xl font-medium text-fg tracking-[-0.02em] max-w-3xl">
-            Register your startup for the <span className="text-gold-text">Atal Innovation Mission Forum (AIMF)</span>
+            {cfg.heroTitlePrefix} <span className="text-gold-text">{cfg.heroTitleHighlight}</span>
           </h1>
           <p className="mt-4 text-[17px] text-fg-2 leading-relaxed max-w-2xl">
-            Complimentary registration makes your startup eligible for invitations to upcoming events of {ORGANISER.name}, including the
-            Atal Innovation Mission Forum at the Bharat-Arab Business Conclave, where you may present your venture to investors and key stakeholders.
+            {cfg.heroDesc(ORGANISER.name)}
           </p>
           <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4 text-sm">
             <div><dt className="text-fg-3">Registration fee</dt><dd className="mt-1 text-gold-text font-medium">Complimentary (₹0)</dd></div>
             <div><dt className="text-fg-3">Valid for</dt><dd className="mt-1 text-fg">2 years or 5 events</dd></div>
-            <div><dt className="text-fg-3">Reference prefix</dt><dd className="mt-1 text-fg font-mono text-gold-text">BC.AIMF</dd></div>
+            <div><dt className="text-fg-3">Reference prefix</dt><dd className="mt-1 text-fg font-mono text-gold-text">{cfg.prefix}</dd></div>
             <div><dt className="text-fg-3">Takes about</dt><dd className="mt-1 text-fg">8 minutes</dd></div>
           </dl>
         </div>
@@ -741,9 +822,9 @@ export default function AimfRegistrationPage({ onNavigate }) {
 
       <section className="theme-ivory py-12 sm:py-16">
         <SignInGate
-          title="Sign in to register for AIMF"
-          reason="AIMF registration needs an account (Google, Apple, or email), so your application and unique Registration ID [BC.AIMF-numbers] stay tied to you."
-          portalType="aimf"
+          title={cfg.gateTitle}
+          reason={cfg.gateReason}
+          portalType={cfg.portalType}
           onNavigate={onNavigate}
         >
           {!formOpen && (myAccreditations.length > 0 || status === 'sent') ? (
@@ -757,9 +838,9 @@ export default function AimfRegistrationPage({ onNavigate }) {
                           <CheckCircle2 className="w-6 h-6" />
                         </div>
                         <div>
-                          <h3 className="font-serif text-2xl text-fg font-medium">AIMF Registration Received!</h3>
+                          <h3 className="font-serif text-2xl text-fg font-medium">{cfg.receivedTitle}</h3>
                           <p className="text-xs sm:text-sm text-fg-3 mt-0.5">
-                            Your official Registration ID is <span className="font-mono text-gold-text font-bold text-sm sm:text-base">{assignedId}</span>. Welcome to your AIMF Portal.
+                            Your official Registration ID is <span className="font-mono text-gold-text font-bold text-sm sm:text-base">{assignedId}</span>. {cfg.welcomePortal}
                           </p>
                         </div>
                       </div>
@@ -768,7 +849,7 @@ export default function AimfRegistrationPage({ onNavigate }) {
                           <Printer className="w-4 h-4" /> Print Confirmation
                         </button>
                         <button type="button" onClick={() => setFormOpen(true)} className="btn-secondary h-10 px-4 text-xs font-semibold cursor-pointer">
-                          Register Another Startup
+                          {cfg.registerAnotherLabel}
                         </button>
                       </div>
                     </div>
@@ -776,7 +857,7 @@ export default function AimfRegistrationPage({ onNavigate }) {
                 </div>
               )}
 
-              <AimfPage onNavigate={onNavigate} />
+              <AimfPage onNavigate={onNavigate} variant={variant} />
             </div>
           ) : (
             <div>
@@ -788,12 +869,12 @@ export default function AimfRegistrationPage({ onNavigate }) {
                     className="inline-flex items-center gap-2 text-sm font-medium text-gold-text hover:text-gold-foil transition-colors cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" />
-                    <span>Return to AIMF Dashboard</span>
+                    <span>{cfg.returnDashboard}</span>
                   </button>
                 </div>
               )}
 
-              <div id="aimf-form" className="scroll-mt-28 max-w-7xl mx-auto px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-8 lg:gap-12">
+              <div id={cfg.formId} className="scroll-mt-28 max-w-7xl mx-auto px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-8 lg:gap-12">
                 {/* steps */}
                 <aside className="lg:sticky lg:top-24 self-start">
                   <div className="lg:hidden mb-4">
@@ -881,7 +962,7 @@ export default function AimfRegistrationPage({ onNavigate }) {
                           <div>
                             <span className="ref-line text-gold-text">Official Registration Confirmed</span>
                             <h2 className="font-serif text-2xl sm:text-3xl font-medium text-fg">
-                              Startup Accredited (AIMF)
+                              {cfg.confirmedHeading}
                             </h2>
                           </div>
                         </div>
@@ -896,21 +977,21 @@ export default function AimfRegistrationPage({ onNavigate }) {
                           <div className="flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-positive animate-pulse" />
                             <span className="text-xs text-gold-text font-medium">
-                              AIMF accreditation ID
+                              {cfg.idLabel}
                             </span>
                           </div>
                           <div className="mt-2 font-mono text-3xl sm:text-4xl font-semibold text-fg tracking-tight flex items-center gap-3">
-                            <span>{assignedId || 'BC.AIMF-00001'}</span>
+                            <span>{assignedId || cfg.sampleId}</span>
                           </div>
                           <p className="mt-2 text-xs sm:text-sm text-fg-3">
-                            Your unique alphanumeric identifier [BC.AIMF-numbers] for the Atal Innovation Mission Forum.
+                            {cfg.idDesc}
                           </p>
                         </div>
 
                         <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
                           <button
                             type="button"
-                            onClick={() => copyId(assignedId || 'BC.AIMF-00001')}
+                            onClick={() => copyId(assignedId || cfg.sampleId)}
                             className="btn-primary h-11 px-5 text-sm font-medium flex items-center gap-2 whitespace-nowrap cursor-pointer"
                           >
                             {copiedId ? (
@@ -956,13 +1037,13 @@ export default function AimfRegistrationPage({ onNavigate }) {
                         </div>
                         <div>
                           <span className="text-fg-3 block text-xs">Pavilion &amp; Venue</span>
-                          <span className="text-fg block mt-0.5">AIMF Pavilion · Yashobhoomi, New Delhi</span>
+                          <span className="text-fg block mt-0.5">{cfg.pavilionName} · Yashobhoomi, New Delhi</span>
                         </div>
                       </div>
 
                       <p className="mt-6 text-[14px] text-fg-2 leading-relaxed">
                         Thank you, <span className="text-fg font-medium">{v.fullName}</span>. An official confirmation with your assigned registration ID{' '}
-                        <span className="font-mono font-semibold text-gold-text">{assignedId || 'BC.AIMF-00001'}</span> has been recorded and transmitted to{' '}
+                        <span className="font-mono font-semibold text-gold-text">{assignedId || cfg.sampleId}</span> has been recorded and transmitted to{' '}
                         <span className="text-fg font-medium">{v.commEmail || v.email}</span>. Please quote this ID for stall allocations, bilateral deal room entry, and fast-track badge issuance at Yashobhoomi.
                       </p>
 
