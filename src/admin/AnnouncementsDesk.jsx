@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Megaphone, Plus, Pin, PinOff, Pencil, Trash2, Eye, EyeOff, Globe, Sparkles, Building2, Rocket,
+  Megaphone, Plus, Pin, PinOff, Pencil, Trash2, Eye, EyeOff, Sparkles, Building2, Rocket,
   Check, AlertCircle, RotateCcw, ExternalLink, Search, X, Clock,
 } from 'lucide-react';
 import {
@@ -36,7 +36,7 @@ function makeEmptyForm(defaultPortal = 'all') {
     category: 'General Notice',
     priority: 'High Priority',
     portals: initialPortals,
-    showOnHome: true,
+    showOnHome: false,
     pinned: false,
     published: true,
     actionMode: 'none', // 'none' | 'apply' | 'events' | 'url'
@@ -61,7 +61,7 @@ function formFromItem(item) {
     category: item.category || 'General Notice',
     priority: item.priority || 'General Notice',
     portals: Array.isArray(item.portals) && item.portals.length ? item.portals : ['startups'],
-    showOnHome: item.showOnHome !== undefined ? !!item.showOnHome : true,
+    showOnHome: false,
     pinned: !!item.pinned,
     published: item.published !== undefined ? !!item.published : true,
     actionMode,
@@ -172,7 +172,7 @@ export default function AnnouncementsDesk({ announcements = [] }) {
         category: form.category,
         priority: form.priority,
         portals: form.portals,
-        showOnHome: form.showOnHome,
+        showOnHome: false,
         pinned: form.pinned,
         published,
         archived: false,
@@ -187,7 +187,7 @@ export default function AnnouncementsDesk({ announcements = [] }) {
         setBanner({
           kind: 'ok',
           text: published
-            ? `Announcement published live to ${form.portals.map((id) => PORTAL_BY_ID[id]?.label || id).join(', ')}${form.showOnHome ? ' & Main Portal' : ''}.`
+            ? `Announcement published live to ${form.portals.map((id) => PORTAL_BY_ID[id]?.label || id).join(', ')}.`
             : 'Announcement saved as draft.',
         });
       } else {
@@ -248,14 +248,14 @@ export default function AnnouncementsDesk({ announcements = [] }) {
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-gold-foil animate-pulse" />
             <span className="text-xs font-mono uppercase tracking-widest text-gold-text">
-              Main Portal &amp; Sub-Portal Broadcast
+              Portal Broadcast Desk
             </span>
           </div>
           <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-medium text-fg">
             Announcements Desk
           </h2>
           <p className="mt-1 text-sm text-fg-3">
-            Announce news, protocol notices, and updates to the main portal across AIMF, DPIIT, and Startups.
+            Announce news, protocol notices, and updates directly to the AIMF, DPIIT, and Startups portals.
           </p>
         </div>
 
@@ -524,7 +524,7 @@ export default function AnnouncementsDesk({ announcements = [] }) {
               rows={3}
               value={form.summary}
               onChange={(e) => setForm({ ...form, summary: e.target.value })}
-              placeholder="Write the official news update that will appear on the main portal and selected AIMF / DPIIT / Startups portals..."
+              placeholder="Write the official news update that will appear in the selected AIMF / DPIIT / Startups portals..."
               maxLength={3000}
               required
               className="w-full p-3.5 rounded-xl bg-surface-1 border border-line text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:border-gold-foil resize-y"
@@ -611,17 +611,6 @@ export default function AnnouncementsDesk({ announcements = [] }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-5 pt-2">
-            <label className="inline-flex items-center gap-2.5 text-xs text-fg cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={form.showOnHome}
-                onChange={(e) => setForm({ ...form, showOnHome: e.target.checked })}
-                className="w-4 h-4 accent-[#D9B36A] rounded"
-              />
-              <Globe className="w-3.5 h-3.5 text-gold-text" />
-              <span>Feature on Main Conclave Portal (Home page)</span>
-            </label>
-
             <label className="inline-flex items-center gap-2.5 text-xs text-fg cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -764,12 +753,6 @@ export default function AnnouncementsDesk({ announcements = [] }) {
                         </span>
                       );
                     })}
-
-                    {item.showOnHome && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono border border-gold-foil/30 bg-gold-foil/10 text-gold-text">
-                        <Globe className="w-3 h-3" /> Main Portal
-                      </span>
-                    )}
 
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-mono border ${item.badgeCls}`}>
                       {item.priority}

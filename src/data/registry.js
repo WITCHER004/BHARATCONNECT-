@@ -1106,7 +1106,7 @@ export async function saveAnnouncement(input) {
     priority: String(input.priority || 'General Notice').trim().slice(0, 60),
     dateLabel: String(input.dateLabel || formatAnnouncementDate(input.createdAt || nowIso)).slice(0, 60),
     portals,
-    showOnHome: input.showOnHome !== undefined ? !!input.showOnHome : true,
+    showOnHome: input.showOnHome !== undefined ? !!input.showOnHome : false,
     pinned: !!input.pinned,
     published: input.published !== undefined ? !!input.published : true,
     archived: !!input.archived,
