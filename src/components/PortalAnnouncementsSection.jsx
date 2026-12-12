@@ -115,20 +115,26 @@ export default function PortalAnnouncementsSection({ onNavigate }) {
           <div className="surface-card rounded-2xl p-8 sm:p-10 border border-line text-center">
             <Megaphone className="w-7 h-7 text-gold-text mx-auto mb-3 opacity-80" />
             <h3 className="font-serif text-xl text-fg">
-              No main-portal bulletins for {PORTAL_BY_ID[activePortal]?.label || 'this portal'} right now
+              {activePortal === 'all'
+                ? 'No official announcements published yet'
+                : `No main-portal bulletins for ${PORTAL_BY_ID[activePortal]?.label || 'this portal'} right now`}
             </h3>
-            <p className="mt-1.5 text-sm text-fg-3">
-              Visit the dedicated portal or switch back to All Portals to view full notices.
+            <p className="mt-1.5 text-sm text-fg-3 max-w-xl mx-auto">
+              {activePortal === 'all'
+                ? 'Live news and updates published by the Secretariat across AIMF, DPIIT, and Startups will appear here automatically.'
+                : 'Visit the dedicated portal or switch back to All Portals to view announcements.'}
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => setActivePortal('all')}
-                className="btn-secondary h-10 px-4 text-xs font-medium cursor-pointer"
-              >
-                Show All Portals
-              </button>
-              {PORTAL_BY_ID[activePortal] && (
+              {activePortal !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setActivePortal('all')}
+                  className="btn-secondary h-10 px-4 text-xs font-medium cursor-pointer"
+                >
+                  Show All Portals
+                </button>
+              )}
+              {PORTAL_BY_ID[activePortal] ? (
                 <button
                   type="button"
                   onClick={() => onNavigate?.(PORTAL_BY_ID[activePortal].route)}
@@ -137,6 +143,19 @@ export default function PortalAnnouncementsSection({ onNavigate }) {
                   <span>Open {PORTAL_BY_ID[activePortal].label} Portal</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
+              ) : (
+                ANNOUNCEMENT_PORTALS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => onNavigate?.(p.route)}
+                    className="btn-secondary h-9 px-4 text-xs font-medium cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: p.color }} />
+                    <span>{p.number}. {p.label} Portal</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                ))
               )}
             </div>
           </div>

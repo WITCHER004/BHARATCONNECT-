@@ -17,9 +17,11 @@ import AuthForm from '../auth/AuthForm';
 import {
   listRegistrations, listRegisteredUsers, listQueries, listTermsConsents, listLogins, listAnnouncements,
   listPitchForms, listPitchSubmissions,
-  decide, toggleFlag, updateQueryStatus, deleteRecord,
-  subscribe, loadError, isAdminAccount, TYPES, TYPE_ORDER, STATUS,
+  decide as rawDecide, toggleFlag, updateQueryStatus, deleteRecord,
+  subscribe, loadError, syncError, clearSyncError, isAdminAccount, TYPES, TYPE_ORDER, STATUS,
 } from '../data/registry';
+
+const decide = (id, status, note = '') => rawDecide(id, status, note).catch(() => {});
 import AnnouncementsDesk from './AnnouncementsDesk';
 import PitchDecksDesk from './PitchDecksDesk';
 import PitchReviewsDesk from './PitchReviewsDesk';
@@ -74,7 +76,7 @@ function useRegistry(includeSamples, enabled) {
       setPulse((p) => p + 1);
     });
   }, [read, enabled]);
-  return { ...data, pulse, error: enabled ? loadError() : null };
+  return { ...data, pulse, error: enabled ? loadError() : null, syncWarning: enabled ? syncError() : null };
 }
 
 /* ── Gate ─────────────────────────────────────────────── */
@@ -346,6 +348,7 @@ function AdminAppInner() {
     pitchSubmissions = [],
     pulse,
     error: dataError,
+    syncWarning,
   } = useRegistry(showSamples, unlocked);
 
   useEffect(() => {
@@ -586,8 +589,26 @@ function AdminAppInner() {
         {dataError && (
           <div role="alert" className="mx-4 sm:mx-8 mt-5 rounded-xl border border-[#D03B3B]/40 bg-[#D03B3B]/[0.08] px-4 py-2.5 text-xs text-fg-2">
             {dataError === 'permission-denied'
-              ? 'The database refused access. Check that the latest firestore.rules are deployed and that your email is in the admins collection.'
+              ? 'The database refused access. Check that the latest firestore.rules are deployed and that your email is in the admins collection (document ID set to your lowercase email).'
               : `The data could not be loaded (${dataError}). Check your connection and reload.`}
+          </div>
+        )}
+
+        {syncWarning && (
+          <div role="status" className="mx-4 sm:mx-8 mt-4 rounded-xl border border-[#FAB219]/45 bg-[#FAB219]/[0.08] px-4 py-2.5 text-xs text-fg-2 flex items-center justify-between gap-3">
+            <span>
+              {syncWarning === 'permission-denied'
+                ? 'Firestore blocked a write (permission-denied). Changes are only saved locally until the latest firestore.rules are deployed to Firebase (`npx firebase-tools deploy --only firestore:rules`).'
+                : `Shared database sync failed (${syncWarning}). Changes may only appear in this browser until Firestore sync succeeds.`}
+            </span>
+            <button
+              type="button"
+              onClick={clearSyncError}
+              className="text-fg-3 hover:text-fg p-1 cursor-pointer shrink-0"
+              aria-label="Dismiss sync warning"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
 

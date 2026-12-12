@@ -94,11 +94,13 @@ service cloud.firestore {
     // ── Reference counters ──────────────────────────────
 
     match /counters/{code} {
-      allow get: if signedIn() && code in ['DGO', 'SEO', 'CBC', 'QRY', 'AIMF', 'DPIIT', 'EVA'];
-      allow create: if signedIn() && code in ['DGO', 'SEO', 'CBC', 'QRY', 'AIMF', 'DPIIT', 'EVA']
-        && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
-      allow update: if signedIn()
-        && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
+      allow get: if signedIn() && code in ['DGO', 'SEO', 'CBC', 'QRY', 'AIMF', 'DPIIT', 'EVA', 'SU_SEEDED'];
+      allow create: if (signedIn() && code in ['DGO', 'SEO', 'CBC', 'QRY', 'AIMF', 'DPIIT', 'EVA']
+          && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1)
+        || (isAdmin() && code == 'SU_SEEDED');
+      allow update: if (signedIn()
+          && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1)
+        || (isAdmin() && code == 'SU_SEEDED');
     }
 
     // ── Registrations: delegate, startup, collaboration ───
@@ -154,6 +156,37 @@ service cloud.firestore {
         && optStr(d, 'note', 1000);
     }
 
+    // an admin seeds or promotes a pre-registered record (e.g., BMF.BC-SU0001) so all admins share it live
+    function validAdminSeedRegistration(ref, d) {
+      return d.keys().hasOnly([
+          'ref', 'type', 'uid', 'status', 'submittedAt', 'decidedAt', 'decidedBy', 'note',
+          'flagged', 'flaggedAt', 'flaggedBy', 'accountEmail',
+          'name', 'email', 'organisation', 'country', 'detail', 'sector', 'website', 'profile', 'details'
+        ])
+        && d.type in ['delegate', 'startup', 'collaboration', 'aimf', 'dpiit', 'event_app']
+        && d.ref == ref
+        && filled(d.ref, 60)
+        && d.status in ['pending', 'approved', 'declined']
+        && d.submittedAt is timestamp
+        && (!('decidedAt' in d) || d.decidedAt == null || d.decidedAt is timestamp)
+        && (!('flaggedAt' in d) || d.flaggedAt == null || d.flaggedAt is timestamp)
+        && filled(d.name, 120)
+        && optStr(d, 'email', 254)
+        && optStr(d, 'uid', 128)
+        && optStr(d, 'accountEmail', 254)
+        && optStr(d, 'organisation', 200)
+        && optStr(d, 'country', 80)
+        && optStr(d, 'detail', 200)
+        && optStr(d, 'sector', 300)
+        && optStr(d, 'website', 300)
+        && optStr(d, 'note', 1000)
+        && optStr(d, 'decidedBy', 254)
+        && optBool(d, 'flagged')
+        && optStr(d, 'flaggedBy', 254)
+        && (!('profile' in d) || validProfile(d.profile))
+        && optDetails(d);
+    }
+
     // an admin toggles the review flag without altering applicant details
     function validFlagUpdate() {
       let d = request.resource.data;
@@ -170,7 +203,8 @@ service cloud.firestore {
         || (request.auth.token.email != null && resource.data.accountEmail == request.auth.token.email)
         || (request.auth.token.email != null && resource.data.email == request.auth.token.email)
       ));
-      allow create: if signedIn() && validNewRegistration(ref, request.resource.data);
+      allow create: if (signedIn() && validNewRegistration(ref, request.resource.data))
+        || (isAdmin() && validAdminSeedRegistration(ref, request.resource.data));
       allow update: if isAdmin() && (validDecision(['pending', 'approved', 'declined']) || validFlagUpdate());
       allow delete: if isAdmin();
     }

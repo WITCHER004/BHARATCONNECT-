@@ -59,8 +59,10 @@ test('mergePortalAnnouncements filters accurately across AIMF, DPIIT, and Startu
   assert.equal(startupsList.some((a) => a.id === 'custom-1'), false);
 
   const homeList = mergePortalAnnouncements(custom, { homeOnly: true });
+  assert.equal(homeList.length, 1);
   assert.equal(homeList[0].id, 'custom-1');
   assert.equal(homeList.some((a) => a.id === 'custom-2'), false);
+  assert.deepEqual(mergePortalAnnouncements([], { homeOnly: true }), []);
 });
 
 test('drafts and archived default notices are hidden from public views and visible to admin when requested', () => {

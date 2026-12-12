@@ -364,3 +364,33 @@ test('pitchSubmissions chunks: owner creates & reads own chunks, immutable after
   await assertFails(deleteDoc(doc(asUser('alice'), 'pitchSubmissions/SUB-001/chunks/0')));
   await assertSucceeds(deleteDoc(doc(asAdmin(), 'pitchSubmissions/SUB-001/chunks/0')));
 });
+
+test('admins can seed pre-registered startups so all admins share live updates', async () => {
+  const seeded = {
+    ref: 'BMF.BC-SU0001',
+    type: 'startup',
+    uid: 'seeded-admin',
+    status: 'approved',
+    submittedAt: serverTimestamp(),
+    decidedAt: serverTimestamp(),
+    decidedBy: 'admin1',
+    note: '',
+    flagged: false,
+    flaggedAt: null,
+    flaggedBy: '',
+    accountEmail: '',
+    name: 'Mr. Vikram Khanna',
+    email: '',
+    organisation: 'Veda Cloud.AI',
+    country: 'India',
+    detail: 'Deep Tech',
+    sector: 'Deep Tech',
+    website: 'https://vedacloud.ai',
+    profile: { brand: 'Veda Cloud.AI', sectors: ['Deep Tech'], stage: '', website: 'https://vedacloud.ai', pitch: '' },
+    details: { registrationId: 'BMF.BC-SU0001', startupName: 'Veda Cloud.AI' },
+  };
+  await assertFails(setDoc(doc(asUser('alice'), 'registrations/BMF.BC-SU0001'), seeded));
+  await assertSucceeds(setDoc(doc(asAdmin(), 'registrations/BMF.BC-SU0001'), seeded));
+  await assertSucceeds(setDoc(doc(asAdmin(), 'counters/SU_SEEDED'), { n: 1 }));
+  await assertFails(setDoc(doc(asUser('alice'), 'counters/SU_SEEDED'), { n: 1 }));
+});

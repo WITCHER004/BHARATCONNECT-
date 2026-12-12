@@ -16,7 +16,7 @@
 */
 import {
   collection, doc, onSnapshot, query, where, runTransaction, serverTimestamp, updateDoc, setDoc, deleteDoc, addDoc,
-  getDoc, getDocs, writeBatch,
+  getDoc, getDocs, writeBatch, Timestamp,
 } from 'firebase/firestore';
 import { db, auth, ensureSignedIn } from '../firebase';
 import { sendEmail } from './mailer';
@@ -433,7 +433,8 @@ function getLocalRegDecisions() {
 function setLocalRegDecision(id, decision) {
   try {
     const decisions = getLocalRegDecisions();
-    decisions[id] = decision;
+    if (decision === null) delete decisions[id];
+    else decisions[id] = decision;
     localStorage.setItem(LOCAL_REG_DECISIONS_KEY, JSON.stringify(decisions));
   } catch { /* storage unavailable */ }
 }
@@ -551,7 +552,8 @@ function getLocalQueryStatuses() {
 function setLocalQueryStatus(id, status) {
   try {
     const s = getLocalQueryStatuses();
-    s[id] = status;
+    if (status === null) delete s[id];
+    else s[id] = status;
     localStorage.setItem(LOCAL_QUERY_STATUS_KEY, JSON.stringify(s));
   } catch { /* ignore */ }
 }
@@ -576,8 +578,6 @@ const iso = (t) => (t?.toDate ? t.toDate().toISOString() : t || null);
 
 function toRecord(d, coll) {
   const r = d.data();
-  const flags = getLocalFlags();
-  const isFlagged = flags[d.id] !== undefined ? flags[d.id] : !!r.flagged;
   // a just-written record has no server time yet; show it as "now" until it arrives
   const submittedAt = iso(r.submittedAt) || new Date().toISOString();
   if (coll === 'queries') {
@@ -599,7 +599,7 @@ function toRecord(d, coll) {
       subject: r.subject || 'Conclave General Query',
       message: r.message || '',
       urgent: !!r.urgent,
-      flagged: isFlagged,
+      flagged: !!r.flagged,
       flaggedAt: iso(r.flaggedAt),
       status: r.status || 'received',
       submittedAt,
@@ -611,7 +611,7 @@ function toRecord(d, coll) {
     ...r,
     id: d.id,
     ref: d.id,
-    flagged: isFlagged,
+    flagged: !!r.flagged,
     flaggedAt: iso(r.flaggedAt),
     submittedAt,
     decidedAt: iso(r.decidedAt),
@@ -632,7 +632,114 @@ const cache = {
 const listeners = new Set();
 let unsubs = [];
 let lastError = null;
+let lastSyncError = null;
+let seededMarkerExists = false;
+let seedingStarted = false;
 const notify = () => listeners.forEach((cb) => cb());
+
+function buildSeededFirestorePayload(s, { status, note = '', flagged = false } = {}) {
+  const effectiveStatus = status && STATUS[status] ? status : 'approved';
+  return {
+    ref: s.id,
+    type: 'startup',
+    uid: 'seeded-admin',
+    status: effectiveStatus,
+    submittedAt: Timestamp.fromDate(new Date(s.submittedAt)),
+    decidedAt: effectiveStatus === 'pending' ? null : serverTimestamp(),
+    decidedBy: auth.currentUser?.uid || 'admin',
+    note: note || '',
+    flagged: !!flagged,
+    flaggedAt: flagged ? serverTimestamp() : null,
+    flaggedBy: flagged ? (auth.currentUser?.email || auth.currentUser?.uid || 'admin') : '',
+    accountEmail: '',
+    name: s.name,
+    email: '',
+    organisation: s.organisation,
+    country: 'India',
+    detail: s.sector,
+    sector: s.sector,
+    website: s.website,
+    profile: {
+      brand: s.organisation,
+      sectors: [s.sector],
+      stage: '',
+      website: s.website,
+      pitch: '',
+    },
+    details: {
+      registrationId: s.id,
+      startupName: s.organisation,
+      sector: s.sector,
+      founderName: s.name,
+      website: s.website,
+    },
+  };
+}
+
+async function syncStartupDirectoryCard(id, status, rec) {
+  const card = doc(db, 'startupDirectory', id);
+  if (status === 'approved') {
+    const p = rec.profile || {};
+    const rawSite = p.website || rec.website || '';
+    const site = rawSite && !/^https?:\/\//i.test(rawSite) ? `https://${rawSite}` : rawSite || '';
+    await setDoc(card, {
+      name: p.brand || rec.organisation || rec.name,
+      sectors: p.sectors || [],
+      stage: p.stage || '',
+      website: site,
+      pitch: p.pitch || '',
+      ref: id,
+      approvedAt: serverTimestamp(),
+    });
+  } else {
+    await deleteDoc(card).catch(() => {});
+  }
+}
+
+async function ensureSeededStartupsInFirestore() {
+  if (seedingStarted) return;
+  seedingStarted = true;
+  try {
+    const markerRef = doc(db, 'counters', 'SU_SEEDED');
+    const markerSnap = await getDoc(markerRef);
+    if (markerSnap.exists()) {
+      seededMarkerExists = true;
+      notify();
+      return;
+    }
+
+    const flags = getLocalFlags();
+    const decisions = getLocalRegDecisions();
+
+    for (const s of SEEDED_STARTUPS) {
+      const regRef = doc(db, 'registrations', s.id);
+      const existing = await getDoc(regRef);
+      if (!existing.exists()) {
+        const dec = decisions[s.id];
+        const status = dec?.status && STATUS[dec.status] ? dec.status : 'approved';
+        const flagged = !!flags[s.id];
+        const payload = buildSeededFirestorePayload(s, {
+          status,
+          note: dec?.note || '',
+          flagged,
+        });
+        await setDoc(regRef, payload);
+        await syncStartupDirectoryCard(s.id, status, payload).catch(() => {});
+        if (dec) setLocalRegDecision(s.id, null);
+        if (flags[s.id] !== undefined) setLocalFlag(s.id, false);
+      }
+    }
+
+    await setDoc(markerRef, { n: 1 });
+    seededMarkerExists = true;
+    lastSyncError = null;
+    notify();
+  } catch (err) {
+    lastSyncError = err?.code || err?.message || 'sync-failed';
+    seedingStarted = false;
+    notify();
+  }
+}
 
 function toAnnouncementRecord(d) {
   const data = d.data();
@@ -670,9 +777,14 @@ function toPitchSubmissionRecord(d) {
 
 function startListening() {
   lastError = null;
+  lastSyncError = null;
   const onError = (e) => { lastError = e.code || e.message; notify(); };
   unsubs = [
-    onSnapshot(collection(db, 'registrations'), (s) => { cache.registrations = s.docs.map((d) => toRecord(d, 'registrations')); notify(); }, onError),
+    onSnapshot(collection(db, 'registrations'), (s) => {
+      cache.registrations = s.docs.map((d) => toRecord(d, 'registrations'));
+      notify();
+      ensureSeededStartupsInFirestore();
+    }, onError),
     onSnapshot(collection(db, 'queries'), (s) => { cache.queries = s.docs.map((d) => toRecord(d, 'queries')); notify(); }, onError),
     onSnapshot(collection(db, 'logins'), (s) => {
       cache.logins = s.docs.map((d) => ({ ...d.data(), at: iso(d.data().at) || new Date().toISOString(), source: 'live' }));
@@ -693,7 +805,12 @@ function startListening() {
     onSnapshot(collection(db, 'announcements'), (s) => {
       cache.announcements = s.docs.map(toAnnouncementRecord).filter(Boolean);
       notify();
-    }, () => {}),
+    }, (e) => {
+      if (e?.code === 'permission-denied') {
+        lastSyncError = 'permission-denied';
+        notify();
+      }
+    }),
     onSnapshot(collection(db, 'pitchForms'), (s) => {
       cache.pitchForms = s.docs.map(toPitchFormRecord).filter(Boolean);
       notify();
@@ -717,6 +834,8 @@ export function subscribe(cb) {
 
 /* null, or why the admin panel can't read the data (e.g. 'permission-denied') */
 export const loadError = () => lastError;
+export const syncError = () => lastSyncError;
+export const clearSyncError = () => { lastSyncError = null; notify(); };
 
 export function listRegistrations({ includeSamples = false } = {}) {
   const flags = getLocalFlags();
@@ -724,11 +843,13 @@ export function listRegistrations({ includeSamples = false } = {}) {
   const live = [...cache.registrations, ...cache.queries].map((r) => ({
     ...r,
     status: TYPES[r.type]?.approvable ? (STATUS[r.status] ? r.status : 'pending') : (r.status || 'received'),
-    flagged: flags[r.id] !== undefined ? flags[r.id] : !!r.flagged,
+    flagged: !!r.flagged,
     note: r.note || '',
   }));
   const liveIds = new Set(live.map((r) => r.id));
-  const seeded = buildSeededStartups(flags, decisions).filter((r) => !liveIds.has(r.id));
+  const seeded = seededMarkerExists
+    ? []
+    : buildSeededStartups(flags, decisions).filter((r) => !liveIds.has(r.id));
   const base = [...live, ...seeded];
   const all = includeSamples ? [...base, ...sampleRegistrations()] : base;
   return all.sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt));
@@ -743,12 +864,14 @@ export function listRegisteredUsers({ includeSamples = false } = {}) {
     .map((r) => ({
       ...r,
       ref: r.id,
-      flagged: flags[r.id] !== undefined ? flags[r.id] : !!r.flagged,
+      flagged: !!r.flagged,
       status: STATUS[r.status] ? r.status : 'pending',
       note: r.note || '',
     }));
   const liveIds = new Set(liveUsers.map((r) => r.id));
-  const seeded = buildSeededStartups(flags, decisions).filter((r) => !liveIds.has(r.id));
+  const seeded = seededMarkerExists
+    ? []
+    : buildSeededStartups(flags, decisions).filter((r) => !liveIds.has(r.id));
   const base = [...liveUsers, ...seeded];
   const all = includeSamples
     ? [...base, ...sampleRegistrations().filter((r) => r.type !== 'query')]
@@ -763,19 +886,20 @@ export function listQueries({ includeSamples = false } = {}) {
   const statusOverrides = getLocalQueryStatuses();
 
   const map = new Map();
-  cache.queries.forEach((q) => map.set(q.id, q));
+  cache.queries.forEach((q) => map.set(q.id, { ...q, ref: q.id, note: q.note || '' }));
   localList.forEach((q) => {
-    if (!map.has(q.id)) map.set(q.id, q);
-    else map.set(q.id, { ...map.get(q.id), ...q });
+    if (!map.has(q.id)) {
+      map.set(q.id, {
+        ...q,
+        ref: q.id,
+        flagged: flags[q.id] !== undefined ? flags[q.id] : !!q.flagged,
+        status: statusOverrides[q.id] || q.status || 'received',
+        note: q.note || '',
+      });
+    }
   });
 
-  const live = Array.from(map.values()).map((q) => ({
-    ...q,
-    ref: q.id,
-    flagged: flags[q.id] !== undefined ? flags[q.id] : !!q.flagged,
-    status: statusOverrides[q.id] || q.status || 'received',
-    note: q.note || '',
-  }));
+  const live = Array.from(map.values());
   const all = includeSamples ? [...live, ...sampleQueries()] : live;
   return all.sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt));
 }
@@ -1022,16 +1146,19 @@ export async function saveAnnouncement(input) {
       });
     }
     setLocalAnnouncements(getLocalAnnouncements().filter((a) => a.id !== id));
+    lastSyncError = null;
     dispatchAnnouncementsChange();
+    notify();
     return { id, synced: true };
   } catch (err) {
+    lastSyncError = err?.code || err?.message || 'sync-failed';
     const fallback = normalizeAnnouncementRecord({ ...localNorm, source: 'local' });
     const list = getLocalAnnouncements().filter((a) => a.id !== id);
     list.unshift(fallback);
     setLocalAnnouncements(list);
     dispatchAnnouncementsChange();
     notify();
-    return { id, synced: false, error: err?.code || err?.message || 'sync-failed' };
+    return { id, synced: false, error: lastSyncError };
   }
 }
 
@@ -1070,12 +1197,16 @@ export async function deleteAnnouncement(item) {
   try {
     await deleteDoc(doc(db, 'announcements', item.id));
     setLocalDeletedIds(getLocalDeletedIds().filter((x) => x !== item.id));
+    lastSyncError = null;
     dispatchAnnouncementsChange();
+    notify();
     return { synced: true };
   } catch (err) {
+    lastSyncError = err?.code || err?.message || 'sync-failed';
     setLocalDeletedIds([...getLocalDeletedIds(), item.id]);
     dispatchAnnouncementsChange();
-    return { synced: false, error: err?.code || err?.message || 'sync-failed' };
+    notify();
+    return { synced: false, error: lastSyncError };
   }
 }
 
@@ -1542,32 +1673,55 @@ export async function deletePitchSubmission(submission) {
 
 /* Toggle flag for review across any record (registration, user, or query) */
 export async function toggleFlag(id, coll = 'registrations') {
-  const flags = getLocalFlags();
-  const current = flags[id] !== undefined ? flags[id] : false;
-  const next = !current;
-  setLocalFlag(id, next);
-
-  // Update in-memory cache immediately
   const targetColl = coll === 'queries' || id.includes('-QRY-') ? 'queries' : 'registrations';
   const list = targetColl === 'queries' ? cache.queries : cache.registrations;
   const item = list.find((x) => x.id === id);
+  const flags = getLocalFlags();
+  const current = item ? !!item.flagged : (flags[id] !== undefined ? !!flags[id] : false);
+  const next = !current;
+
   if (item) {
     item.flagged = next;
     item.flaggedAt = next ? new Date().toISOString() : null;
+  } else {
+    setLocalFlag(id, next);
   }
   notify();
 
-  if (id.startsWith('SAMPLE-') || (SEEDED_STARTUP_IDS.has(id) && !cache.registrations.some((x) => x.id === id))) {
+  if (id.startsWith('SAMPLE-')) {
+    setLocalFlag(id, next);
+    notify();
     return next;
   }
 
   try {
-    await updateDoc(doc(db, targetColl, id), {
-      flagged: next,
-      flaggedAt: next ? serverTimestamp() : null,
-      flaggedBy: auth.currentUser?.email || auth.currentUser?.uid || 'admin',
-    });
+    if (!item && SEEDED_STARTUP_IDS.has(id)) {
+      const seedDef = SEEDED_STARTUPS.find((s) => s.id === id);
+      const decisions = getLocalRegDecisions();
+      const dec = decisions[id];
+      const status = dec?.status && STATUS[dec.status] ? dec.status : 'approved';
+      const payload = buildSeededFirestorePayload(seedDef, {
+        status,
+        note: dec?.note || '',
+        flagged: next,
+      });
+      await setDoc(doc(db, 'registrations', id), payload);
+      await syncStartupDirectoryCard(id, status, payload).catch(() => {});
+      setLocalRegDecision(id, null);
+    } else {
+      await updateDoc(doc(db, targetColl, id), {
+        flagged: next,
+        flaggedAt: next ? serverTimestamp() : null,
+        flaggedBy: auth.currentUser?.email || auth.currentUser?.uid || 'admin',
+      });
+    }
+    setLocalFlag(id, false);
+    lastSyncError = null;
+    notify();
   } catch (err) {
+    setLocalFlag(id, next);
+    lastSyncError = err?.code || err?.message || 'sync-failed';
+    notify();
     console.warn('Flag status updated locally; Firestore error:', err);
   }
   return next;
@@ -1575,15 +1729,6 @@ export async function toggleFlag(id, coll = 'registrations') {
 
 /* Update status of a helpdesk query */
 export async function updateQueryStatus(id, status, note = '') {
-  setLocalQueryStatus(id, status);
-  const localList = getLocalQueries();
-  const localItem = localList.find((x) => x.id === id);
-  if (localItem) {
-    localItem.status = status;
-    if (note) localItem.note = note;
-    saveLocalQuery(localItem);
-  }
-
   const item = cache.queries.find((x) => x.id === id);
   if (item) {
     item.status = status;
@@ -1592,7 +1737,12 @@ export async function updateQueryStatus(id, status, note = '') {
   }
   notify();
 
-  if (id.startsWith('SAMPLE-')) return;
+  if (id.startsWith('SAMPLE-')) {
+    setLocalQueryStatus(id, status);
+    notify();
+    return;
+  }
+
   try {
     await updateDoc(doc(db, 'queries', id), {
       status,
@@ -1600,7 +1750,20 @@ export async function updateQueryStatus(id, status, note = '') {
       decidedAt: serverTimestamp(),
       decidedBy: auth.currentUser?.uid || 'admin',
     });
+    setLocalQueryStatus(id, null);
+    lastSyncError = null;
+    notify();
   } catch (err) {
+    setLocalQueryStatus(id, status);
+    const localList = getLocalQueries();
+    const localItem = localList.find((x) => x.id === id);
+    if (localItem) {
+      localItem.status = status;
+      if (note) localItem.note = note;
+      saveLocalQuery(localItem);
+    }
+    lastSyncError = err?.code || err?.message || 'sync-failed';
+    notify();
     console.warn('Query status updated locally; Firestore error:', err);
   }
 }
@@ -1608,41 +1771,66 @@ export async function updateQueryStatus(id, status, note = '') {
 /* Approve, decline or reset a registration. Approving a startup lists it on the public Startups page. */
 export async function decide(id, status, note = '') {
   const r = cache.registrations.find((x) => x.id === id);
+
   if (!r) {
-    if (SEEDED_STARTUP_IDS.has(id)) {
+    if (!SEEDED_STARTUP_IDS.has(id)) return; // sample records are not stored anywhere
+    const seedDef = SEEDED_STARTUPS.find((s) => s.id === id);
+    const flags = getLocalFlags();
+    const payload = buildSeededFirestorePayload(seedDef, {
+      status,
+      note,
+      flagged: !!flags[id],
+    });
+    try {
+      await setDoc(doc(db, 'registrations', id), payload);
+      await syncStartupDirectoryCard(id, status, payload);
+      setLocalRegDecision(id, null);
+      setLocalFlag(id, false);
+      lastSyncError = null;
+      notify();
+    } catch (err) {
       setLocalRegDecision(id, {
         status,
         note,
         decidedAt: status === 'pending' ? null : new Date().toISOString(),
       });
+      lastSyncError = err?.code || err?.message || 'sync-failed';
       notify();
+      console.warn('Decision updated locally; Firestore error:', err);
     }
-    return; // sample records are not stored anywhere
+    return;
   }
-  await updateDoc(doc(db, 'registrations', id), { status, note, decidedAt: serverTimestamp(), decidedBy: auth.currentUser?.uid || 'admin' });
-  if (status !== r.status && (status === 'approved' || status === 'declined')) {
-    sendEmail(r.email, decisionEmail({ ...r, ref: id, status, note }));
-  }
-  if (r.type !== 'startup') return;
-  const card = doc(db, 'startupDirectory', id);
-  if (status === 'approved') {
-    const p = r.profile || {};
-    const site = p.website && !/^https?:\/\//i.test(p.website) ? `https://${p.website}` : p.website || '';
-    await setDoc(card, {
-      name: p.brand || r.organisation || r.name, sectors: p.sectors || [], stage: p.stage || '',
-      website: site, pitch: p.pitch || '', ref: id, approvedAt: serverTimestamp(),
+
+  try {
+    await updateDoc(doc(db, 'registrations', id), {
+      status,
+      note,
+      decidedAt: serverTimestamp(),
+      decidedBy: auth.currentUser?.uid || 'admin',
     });
-  } else {
-    await deleteDoc(card);
+    if (status !== r.status && (status === 'approved' || status === 'declined')) {
+      sendEmail(r.email, decisionEmail({ ...r, ref: id, status, note }));
+    }
+    if (r.type === 'startup') {
+      await syncStartupDirectoryCard(id, status, r);
+    }
+    lastSyncError = null;
+    notify();
+  } catch (err) {
+    lastSyncError = err?.code || err?.message || 'sync-failed';
+    notify();
+    throw err;
   }
 }
 
 /* Permanently delete a registration or inquiry (admins only). A deleted startup also leaves the public directory. */
 export async function deleteRecord(id) {
   const r = cache.registrations.find((x) => x.id === id);
-  if (r) {
+  if (r || SEEDED_STARTUP_IDS.has(id)) {
     await deleteDoc(doc(db, 'registrations', id));
-    if (r.type === 'startup') await deleteDoc(doc(db, 'startupDirectory', id));
+    if (!r || r.type === 'startup') await deleteDoc(doc(db, 'startupDirectory', id)).catch(() => {});
+    setLocalRegDecision(id, null);
+    setLocalFlag(id, false);
     return;
   }
   if (cache.queries.some((q) => q.id === id)) await deleteDoc(doc(db, 'queries', id));
