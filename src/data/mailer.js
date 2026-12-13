@@ -58,6 +58,11 @@ export function setFreeMailerUrl(url) {
 
 export const aimfEmailReady = () => Boolean(getFreeMailerUrl());
 
+export function isAppsScriptEditorUrl(url) {
+  const clean = String(url || '').trim();
+  return /script\.google\.com\/(?:home\/projects\/|d\/).*(?:\/edit|$)/i.test(clean);
+}
+
 /**
  * Build a Gmail Web Compose URL (opens Gmail in browser instead of local mailto / Apple Mail).
  */
@@ -171,6 +176,15 @@ export async function sendAimfBatchEmail(
   const url = String(endpointUrl || getFreeMailerUrl() || '').trim();
   if (!url) {
     return { ok: false, reason: 'missing-mailer-url', sent: 0, failed: 0 };
+  }
+  if (isAppsScriptEditorUrl(url)) {
+    return {
+      ok: false,
+      reason: 'invalid-editor-url',
+      error: 'That is the Apps Script editor link (/edit). In Google Apps Script click Deploy -> New deployment -> Web app (Who has access: Anyone) and paste the Web app URL ending in /exec.',
+      sent: 0,
+      failed: list.length,
+    };
   }
 
   const mail = aimfDelegateEmail({ subject });

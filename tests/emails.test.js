@@ -209,3 +209,13 @@ test('copyRichEmailHtml returns false when rich ClipboardItem is unavailable ins
   const ok = await copyRichEmailHtml(html, text);
   assert.equal(ok, false);
 });
+
+test('sendAimfBatchEmail rejects Apps Script /edit editor URLs with clear Web App deployment guidance', async () => {
+  const res = await sendAimfBatchEmail(['a@example.com'], {
+    idToken: 'tok-789',
+    endpointUrl: 'https://script.google.com/home/projects/1VO6ZDmGtdyJmMUN6cLY7vSDzsGWTsM286jfxxs5WrUBQ6m4jqfoEzUC7/edit',
+  });
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'invalid-editor-url');
+  assert.match(res.error, /\/exec/);
+});

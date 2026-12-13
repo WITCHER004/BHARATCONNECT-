@@ -9,6 +9,7 @@ import { currentEvent } from '../data/events';
 import { aimfDelegateEmail, AIMF_EMAIL_TEMPLATE_HTML } from '../data/emails';
 import {
   sendAimfBatchEmail, getFreeMailerUrl, setFreeMailerUrl, gmailComposeUrl, copyRichEmailHtml, OFFICIAL_SENDER_EMAIL,
+  isAppsScriptEditorUrl,
 } from '../data/mailer';
 import appsScriptSource from '../../email-templates/google-apps-script-mailer.gs?raw';
 import { onAuthStateChanged, signInWithPopup, signInWithEmailAndPassword, GoogleAuthProvider, signOut } from 'firebase/auth';
@@ -2459,6 +2460,11 @@ function AimfEmailModal({ recipients, onClose }) {
               placeholder="https://script.google.com/macros/s/.../exec"
               className="w-full h-10 px-3 rounded-xl bg-surface-2 border border-line text-xs font-mono text-fg focus:outline-none focus:border-gold-foil"
             />
+            {isAppsScriptEditorUrl(mailerUrl) && (
+              <p className="mt-1.5 text-[11px] text-[#FAB219] leading-relaxed">
+                This looks like the Apps Script <strong>editor link</strong> (<code className="font-mono">/edit</code>). Click <strong>Deploy → New deployment → Web app</strong> (Execute as: Me · Who has access: Anyone) in Apps Script and paste the <strong>Web app URL</strong> ending in <code className="font-mono">/exec</code>.
+              </p>
+            )}
             {showSetup && (
               <div className="mt-2.5 rounded-xl border border-gold-foil/30 bg-surface-2/80 p-3.5 space-y-2.5 text-xs text-fg-2 leading-relaxed">
                 <p className="text-fg font-medium">
