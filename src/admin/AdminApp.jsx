@@ -43,6 +43,7 @@ const VIEWS = [
   { id: 'startup', label: 'Startup Registrations', icon: Rocket },
   { id: 'aimf', label: 'AIMF Registrations', icon: Sparkles },
   { id: 'dpiit', label: 'DPIIT Registrations', icon: Building2 },
+  { id: 'delegate', label: 'Delegate Registrations', icon: UserCheck },
   { id: 'announcements', label: 'Announcements', icon: Megaphone },
   { id: 'pitch', label: 'Push Pitch Forms', icon: Presentation },
   { id: 'pitch-reviews', label: 'Review Pitch Decks', icon: FileCheck2 },
@@ -406,6 +407,8 @@ function AdminAppInner() {
   const aimfPendingCount = aimfList.filter((r) => r && r.status === 'pending').length;
   const dpiitList = (registrations || []).filter((r) => r && r.type === 'dpiit');
   const dpiitPendingCount = dpiitList.filter((r) => r && r.status === 'pending').length;
+  const delegateList = (registrations || []).filter((r) => r && r.type === 'delegate');
+  const delegatePendingCount = delegateList.filter((r) => r && r.status === 'pending').length;
   const flaggedUsersCount = (users || []).filter((u) => u && u.flagged).length;
   const openQueriesCount = (queries || []).filter((q) => q && (q.status === 'received' || q.status === 'in-progress')).length;
   const flaggedQueriesCount = (queries || []).filter((q) => q && q.flagged).length;
@@ -463,6 +466,16 @@ function AdminAppInner() {
                 title={dpiitPendingCount > 0 ? `${dpiitPendingCount} pending review` : `${dpiitList.length} DPIIT registrations`}
               >
                 {dpiitPendingCount > 0 ? dpiitPendingCount : dpiitList.length}
+              </span>
+            )}
+            {v.id === 'delegate' && (
+              <span
+                className={`ml-auto min-w-6 h-6 px-1.5 rounded-full text-xs font-semibold flex items-center justify-center tabular-nums ${
+                  delegatePendingCount > 0 ? 'bg-[#FAB219]/15 text-[#FAB219]' : 'bg-surface-3 border border-line text-gold-text'
+                }`}
+                title={delegatePendingCount > 0 ? `${delegatePendingCount} pending review` : `${delegateList.length} delegate registrations`}
+              >
+                {delegatePendingCount > 0 ? delegatePendingCount : delegateList.length}
               </span>
             )}
             {v.id === 'announcements' && (
@@ -674,6 +687,14 @@ function AdminAppInner() {
                 pitchCount={pitchSubmissions.filter((s) => s.portal === 'dpiit').length}
               />
             )}
+            {view === 'delegate' && (
+              <PortalRegistrationsDesk
+                registrations={delegateList}
+                config={PORTAL_DESK_CONFIG.delegate}
+                onOpen={setSelected}
+                onToggleFlag={handleToggleFlag}
+              />
+            )}
             {view === 'announcements' && (
               <AnnouncementsDesk announcements={announcements} />
             )}
@@ -820,6 +841,8 @@ export function Overview({ registrations = [], users = [], queries = [], consent
   const aimfPending = aimfList.filter((r) => r && r.status === 'pending').length;
   const dpiitList = (registrations || []).filter((r) => r && r.type === 'dpiit');
   const dpiitPending = dpiitList.filter((r) => r && r.status === 'pending').length;
+  const delegateList = (registrations || []).filter((r) => r && r.type === 'delegate');
+  const delegatePending = delegateList.filter((r) => r && r.status === 'pending').length;
   const liveAnnouncements = (announcements || []).filter((a) => a && a.published && !a.archived).length;
   const draftAnnouncements = (announcements || []).filter((a) => a && !a.published && !a.archived).length;
   const livePitchForms = (pitchForms || []).filter((f) => f && f.published && !f.archived).length;
@@ -832,6 +855,7 @@ export function Overview({ registrations = [], users = [], queries = [], consent
     { label: 'Awaiting review', value: pending, caption: pending ? 'need a decision' : 'queue is clear', accent: '#FAB219', onClick: () => go('approvals') },
     { label: 'Atal Innovation Mission Forum', value: aimfList.length, caption: aimfPending ? `${aimfPending} pending review` : 'AIMF registrations', accent: aimfPending ? '#FAB219' : undefined, onClick: () => go('aimf') },
     { label: 'DPIIT Startup Program', value: dpiitList.length, caption: dpiitPending ? `${dpiitPending} pending review` : 'DPIIT registrations', accent: dpiitPending ? '#FAB219' : undefined, onClick: () => go('dpiit') },
+    { label: 'Delegate Registrations', value: delegateList.length, caption: delegatePending ? `${delegatePending} pending review` : 'Delegate passes', accent: delegatePending ? '#FAB219' : undefined, onClick: () => go('delegate') },
     { label: 'Portal Announcements', value: liveAnnouncements, caption: draftAnnouncements ? `${draftAnnouncements} draft${draftAnnouncements === 1 ? '' : 's'} saved` : 'AIMF · DPIIT · Startups', accent: '#D9B36A', onClick: () => go('announcements') },
     { label: 'Push Pitch Forms', value: livePitchForms, caption: 'AIMF · DPIIT · Startups pitch calls', accent: livePitchForms ? '#0CA30C' : undefined, onClick: () => go('pitch') },
     { label: 'Review Pitch Decks', value: pitchSubmissions.length, caption: `AIMF ${aimfDecks} · DPIIT ${dpiitDecks} · Startups ${startupDecks}`, accent: pitchSubmissions.length ? '#D9B36A' : undefined, onClick: () => go('pitch-reviews') },
@@ -2599,6 +2623,24 @@ const PORTAL_DESK_CONFIG = {
     useAimfModal: false,
     showWebsite: true,
   },
+  delegate: {
+    type: 'delegate',
+    heading: 'Delegate Registrations',
+    subtitle: 'Accredited corporate delegate, exhibitor representative, and VIP pass applications.',
+    totalLabel: 'Total Delegate Applications',
+    idCol: 'Registration ID',
+    orgCol: 'Organisation / Chamber',
+    detailCol: 'Pass Tier / Designation',
+    defaultDetail: 'Delegate Pass',
+    csvPrefix: 'bharat-connect-delegate-registrations',
+    noun: 'Delegate',
+    emptyText: 'No delegate registrations match these filters.',
+    approveTitle: (name) => `Approve delegate registration for ${name}`,
+    declineTitle: (name) => `Decline delegate registration for ${name}`,
+    emailLabel: (count) => `Email Delegates (${count})`,
+    emailTitle: (count) => (count ? `Open Gmail compose for ${count} active delegate${count === 1 ? '' : 's'}` : 'No active delegate emails'),
+    useAimfModal: false,
+  },
 };
 
 function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag, onOpenPitchDesk, onOpenPitchReviews, pitchCount = 0 }) {
@@ -2641,8 +2683,8 @@ function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag, 
     const when = event
       ? new Date(event.start).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
       : '18 December 2026';
-    const subject = event ? `Update: ${event.name} (${when})` : 'Startup Registration Update — Bharat Connect 2026';
-    const body = `Dear Founder,\n\nThis is an official communication regarding your Bharat Connect 2026 Startup Showcase registration.\n\nSign in to your startup portal on https://www.bharatconnect.live for your registration status, programme, and updates.\n\nWarm regards,\nTeam Bharat Connect`;
+    const subject = event ? `Update: ${event.name} (${when})` : `${config.noun} Registration Update — Bharat Connect 2026`;
+    const body = `Dear ${config.noun} Applicant,\n\nThis is an official communication regarding your Bharat Connect 2026 ${config.heading} application.\n\nVisit https://www.bharatconnect.live for your registration status, programme, and updates.\n\nWarm regards,\nTeam Bharat Connect`;
     window.open(
       gmailComposeUrl({ bcc: activeEmails.join(','), subject, body }),
       '_blank',
