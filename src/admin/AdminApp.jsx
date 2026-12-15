@@ -27,6 +27,13 @@ import AnnouncementsDesk from './AnnouncementsDesk';
 import PitchDecksDesk from './PitchDecksDesk';
 import PitchReviewsDesk from './PitchReviewsDesk';
 import {
+  getEmailValue,
+  getPhoneValue,
+  getWebsiteUrl,
+  toAllRegistrationsCsv,
+  toPortalRegistrationsCsv,
+} from '../data/adminCsv';
+import {
   Counter, StatusBadge, TypeTag, Legend, DailyBars, Donut, StatusSplit, RankBars, Sparkline,
   timeAgo, lastNDays, sameDay, QUERY_STATUS
 } from './charts';
@@ -2136,17 +2143,7 @@ function TermsConsentDesk({ consents = [], onOpen }) {
 
 /* ── AIMF Registrations Desk ──────────────────────────── */
 
-const getWebsiteUrl = (r) => r?.website || r?.profile?.website || r?.details?.website || '';
 const normalizeWebsiteHref = (url) => (url ? (/^https?:\/\//i.test(url) ? url : `https://${url}`) : '');
-
-function toAimfCsv(rows) {
-  const cols = ['id', 'status', 'name', 'email', 'organisation', 'country', 'detail', 'sector', 'website', 'submittedAt', 'decidedAt', 'flagged', 'source'];
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  return [
-    cols.join(','),
-    ...rows.map((r) => cols.map((c) => esc(c === 'website' ? getWebsiteUrl(r) : r[c])).join(',')),
-  ].join('\n');
-}
 
 function AimfEmailModal({ recipients, onClose }) {
   const baseMail = aimfDelegateEmail();
@@ -2668,7 +2665,7 @@ function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag, 
     .filter((r) => matches(r, q));
 
   const downloadCsv = () => {
-    const blob = new Blob([toAimfCsv(rows)], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob([toPortalRegistrationsCsv(rows)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${config.csvPrefix}-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -2842,7 +2839,8 @@ function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag, 
                   </td>
                   <td className="px-4 py-3">
                     <span className="block text-fg font-medium">{r.name || '—'} {r.source === 'sample' && <SampleTag />}</span>
-                    {r.email && <span className="block text-xs text-fg-3">{r.email}</span>}
+                    {getEmailValue(r) && <span className="block text-xs text-fg-3">{getEmailValue(r)}</span>}
+                    {getPhoneValue(r) && <span className="block text-[11px] font-mono text-fg-3">{getPhoneValue(r)}</span>}
                   </td>
                   <td className="px-3 py-3 text-fg-2 font-medium">{r.organisation || '—'}</td>
                   <td className="px-3 py-3 text-xs text-fg-3">{detailText}</td>
@@ -2932,12 +2930,6 @@ function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag, 
 
 /* ── Registrations table ──────────────────────────────── */
 
-function toCsv(rows) {
-  const cols = ['id', 'type', 'status', 'name', 'email', 'organisation', 'country', 'detail', 'sector', 'submittedAt', 'decidedAt', 'flagged', 'source'];
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  return [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
-}
-
 function Registrations({ registrations, onOpen, onToggleFlag }) {
   const [type, setType] = useState('all');
   const [status, setStatus] = useState('all');
@@ -2950,7 +2942,7 @@ function Registrations({ registrations, onOpen, onToggleFlag }) {
     .filter((r) => matches(r, q));
 
   const download = () => {
-    const blob = new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob([toAllRegistrationsCsv(rows)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `bharat-connect-registrations-${new Date().toISOString().slice(0, 10)}.csv`;
