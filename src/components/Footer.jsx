@@ -69,15 +69,24 @@ SECRETARIAT & ACCREDITATION:
 
           {/* Brand */}
           <div className="lg:col-span-5">
-            <div className="flex items-center gap-3">
-              <BrandLogo variant="badge" className="py-1 px-3" />
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex items-center justify-center bg-white/95 hover:bg-white py-1 px-3 rounded-md border border-gold-foil/30 hover:border-gold-foil/60 shadow-sm transition-all duration-150 shrink-0">
+                <img
+                  src={`${import.meta.env.BASE_URL}brand/dpiit-logo.png`}
+                  alt="DPIIT Startup India"
+                  width={222}
+                  height={82}
+                  className="block h-7 w-auto object-contain"
+                />
+              </div>
+              <BrandLogo variant="badge" className="py-1 px-3 shrink-0" />
               <span className="flex flex-col">
                 <span className="text-[15px] font-semibold leading-5 text-fg">Bharat Connect 2026</span>
                 <span className="text-xs text-fg-3 leading-4">Bharat-Arab Business Conclave</span>
               </span>
             </div>
             <p className="mt-6 text-sm leading-[22px] text-fg-2 max-w-sm">
-              Strategic partnerships between India and 22 Arab countries. Organised by the India &amp; Arab Countries Chamber of Commerce, Industry &amp; Agriculture (IACCIA).
+              Strategic partnerships between India and 22 Arab countries. Organised by the India &amp; Arab Countries Chamber of Commerce, Industry &amp; Agriculture (IACCIA) in collaboration with DPIIT.
             </p>
             <p className="mt-6 ref-line">18–19 Dec 2026 · Palash Hall, 6F · Yashobhoomi</p>
           </div>
@@ -146,10 +155,7 @@ SECRETARIAT & ACCREDITATION:
         {/* Bottom row */}
         <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <p className="ref-line">BHARAT CONNECT BY BHARAT MAHOTSAV FESTIVALS LLP</p>
-          <div className="flex items-center gap-6 text-sm text-fg-3">
-            <span className="hover:text-fg-2 transition-colors duration-150 cursor-pointer">Protocol rules</span>
-            <span className="hover:text-fg-2 transition-colors duration-150 cursor-pointer">Visa clearance</span>
-            <span className="hover:text-fg-2 transition-colors duration-150 cursor-pointer">Privacy</span>
+          <div className="flex items-center justify-end text-sm text-fg-3">
             <button
               onClick={scrollToTop}
               className="w-9 h-9 rounded-lg text-fg-3 hover:text-fg hover:bg-surface-3 flex items-center justify-center transition-colors duration-150 cursor-pointer"

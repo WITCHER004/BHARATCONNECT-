@@ -453,7 +453,7 @@ export default function Navbar({ activePage, onNavigate }) {
             className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
             aria-label="DPIIT Startup Program Portal"
           >
-            <div className="h-11 sm:h-[52px] px-2.5 sm:px-3.5 rounded-xl bg-[#FCFBF9] ring-1 ring-gold-foil/40 group-hover:ring-gold-foil shadow-[0_4px_14px_-6px_rgb(217_179_106/0.5)] flex items-center justify-center transition-all duration-200">
+            <div className="h-11 sm:h-[52px] px-2 sm:px-3.5 rounded-xl bg-[#FCFBF9] ring-1 ring-gold-foil/40 group-hover:ring-gold-foil shadow-[0_4px_14px_-6px_rgb(217_179_106/0.5)] flex items-center justify-center transition-all duration-200">
               <img
                 src={`${import.meta.env.BASE_URL}brand/dpiit-logo.png`}
                 alt="DPIIT Startup India"
@@ -499,7 +499,7 @@ export default function Navbar({ activePage, onNavigate }) {
           </nav>
 
           {/* Right action area */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Shifted Bharat Connect Logo */}
             <button
               type="button"
@@ -507,11 +507,11 @@ export default function Navbar({ activePage, onNavigate }) {
               className="flex items-center gap-2 text-left cursor-pointer group shrink-0"
               aria-label="Bharat Connect homepage"
             >
-              <div className="h-9 sm:h-11 px-2 sm:px-2.5 rounded-xl bg-[#FCFBF9] ring-1 ring-gold-foil/40 group-hover:ring-gold-foil shadow-[0_4px_14px_-6px_rgb(217_179_106/0.5)] flex items-center justify-center transition-all duration-200">
+              <div className="h-11 sm:h-[52px] px-2 sm:px-3.5 rounded-xl bg-[#FCFBF9] ring-1 ring-gold-foil/40 group-hover:ring-gold-foil shadow-[0_4px_14px_-6px_rgb(217_179_106/0.5)] flex items-center justify-center transition-all duration-200">
                 <img
                   src={`${import.meta.env.BASE_URL}brand/logo.png`}
                   alt="Bharat Connect"
-                  className="block h-6 sm:h-8 w-auto object-contain"
+                  className="block h-8 sm:h-10 w-auto object-contain"
                 />
               </div>
               <div className="hidden 2xl:flex flex-col">
