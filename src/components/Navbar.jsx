@@ -127,7 +127,7 @@ function RegisterDropdown({ onNavigate, isStartupUser, isAimfUser, isDpiitUser, 
         onClick={() => setOpen(!open)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="btn-primary !rounded-xl h-10 sm:h-11 px-4 sm:px-5 text-sm sm:text-[15px] font-semibold flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-[0.98]"
+        className="btn-primary !rounded-xl h-9 sm:h-11 px-3 sm:px-5 text-[13px] sm:text-[15px] font-semibold flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-[0.98]"
       >
         <span>Register</span>
         <ChevronDown className={`w-3.5 h-3.5 opacity-80 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
@@ -445,28 +445,22 @@ export default function Navbar({ activePage, onNavigate }) {
           aria-hidden="true"
         />
 
-        <div className="h-[76px] pl-3 pr-3 sm:pl-4 flex items-center justify-between gap-4 lg:gap-6">
-          {/* Brand */}
+        <div className="h-[68px] sm:h-[76px] px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-4 lg:gap-5">
+          {/* Left Brand: DPIIT Startup India */}
           <button
-            onClick={() => handleNavClick('home')}
-            className="flex items-center gap-3 text-left cursor-pointer group shrink-0"
-            aria-label="Bharat Connect homepage"
+            type="button"
+            onClick={() => handleNavClick('dpiit')}
+            className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
+            aria-label="DPIIT Startup Program Portal"
           >
-            <div className="h-10 sm:h-12 px-2 sm:px-2.5 rounded-xl bg-[#FCFBF9] ring-1 ring-gold-foil/40 group-hover:ring-gold-foil shadow-[0_4px_14px_-6px_rgb(217_179_106/0.5)] flex items-center justify-center transition-all duration-200">
+            <div className="h-11 sm:h-[52px] px-2.5 sm:px-3.5 rounded-xl bg-[#FCFBF9] ring-1 ring-gold-foil/40 group-hover:ring-gold-foil shadow-[0_4px_14px_-6px_rgb(217_179_106/0.5)] flex items-center justify-center transition-all duration-200">
               <img
-                src={`${import.meta.env.BASE_URL}brand/logo.png`}
-                alt="Bharat Connect"
-                className="h-7 sm:h-9 w-auto object-contain"
+                src={`${import.meta.env.BASE_URL}brand/dpiit-logo.png`}
+                alt="DPIIT Startup India"
+                width={222}
+                height={82}
+                className="block h-8 sm:h-10 w-auto object-contain"
               />
-            </div>
-            <div className="hidden sm:flex xl:hidden 2xl:flex flex-col">
-              <span className="font-serif text-[17px] font-medium text-fg tracking-[0.16em] leading-5 uppercase">
-                Bharat Connect
-              </span>
-              <span className="mt-1 flex items-center gap-1.5 text-[11px] font-mono text-gold-text tracking-[0.14em] uppercase leading-3">
-                <span className="w-1 h-1 rotate-45 bg-gold-foil" aria-hidden="true" />
-                New Delhi
-              </span>
             </div>
           </button>
 
@@ -505,7 +499,32 @@ export default function Navbar({ activePage, onNavigate }) {
           </nav>
 
           {/* Right action area */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {/* Shifted Bharat Connect Logo */}
+            <button
+              type="button"
+              onClick={() => handleNavClick('home')}
+              className="flex items-center gap-2 text-left cursor-pointer group shrink-0"
+              aria-label="Bharat Connect homepage"
+            >
+              <div className="h-9 sm:h-11 px-2 sm:px-2.5 rounded-xl bg-[#FCFBF9] ring-1 ring-gold-foil/40 group-hover:ring-gold-foil shadow-[0_4px_14px_-6px_rgb(217_179_106/0.5)] flex items-center justify-center transition-all duration-200">
+                <img
+                  src={`${import.meta.env.BASE_URL}brand/logo.png`}
+                  alt="Bharat Connect"
+                  className="block h-6 sm:h-8 w-auto object-contain"
+                />
+              </div>
+              <div className="hidden 2xl:flex flex-col">
+                <span className="font-serif text-[15px] font-medium text-fg tracking-[0.14em] leading-4 uppercase">
+                  Bharat Connect
+                </span>
+                <span className="mt-1 flex items-center gap-1 text-[10px] font-mono text-gold-text tracking-[0.14em] uppercase leading-3">
+                  <span className="w-1 h-1 rotate-45 bg-gold-foil" aria-hidden="true" />
+                  New Delhi
+                </span>
+              </div>
+            </button>
+
             {/* Direct Login Link for Desktop if unauthenticated */}
             {!user && (
               <button
@@ -531,7 +550,7 @@ export default function Navbar({ activePage, onNavigate }) {
             {/* Mobile Hamburger Button */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="xl:hidden w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-fg-2 hover:text-fg hover:bg-surface-3 transition-colors cursor-pointer select-none active:scale-95 [-webkit-tap-highlight-color:transparent]"
+              className="xl:hidden w-10 h-10 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-fg-2 hover:text-fg hover:bg-surface-3 transition-colors cursor-pointer select-none active:scale-95 [-webkit-tap-highlight-color:transparent]"
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={mobileMenuOpen}
             >
