@@ -446,7 +446,49 @@ const SEEDED_STARTUPS = [
     sector: 'Deep Tech',
     name: 'Mr. Vikram Khanna',
     website: 'https://vedacloud.ai',
+    phone: '9911333668',
+    email: 'vikram@vedacloud.ai',
     submittedAt: '2026-12-11T09:06:00.000Z',
+  },
+  {
+    id: 'BMF.BC-SU0002',
+    organisation: 'SKYGEN HOSPITALITY SERVICES Pvt Ltd ( Fastays )',
+    sector: 'Tourism Service Provider',
+    name: 'Prajwal Mavinoor & Ashok Kumar Dilip Kumar',
+    website: 'https://www.fastays.com',
+    phone: '7892107128',
+    email: 'book@fastays.com',
+    submittedAt: '2026-12-11T09:05:30.000Z',
+  },
+  {
+    id: 'BMF.BC-SU0003',
+    organisation: 'TripTrip',
+    sector: 'Travel & Hospitality',
+    name: 'Mr. Rajat Tyagi',
+    website: 'www.triptripindia.com',
+    phone: '9999876290',
+    email: 'rajat.tyagi@triptripindia.com',
+    submittedAt: '2026-12-11T09:05:20.000Z',
+  },
+  {
+    id: 'BMF.BC-SU0004',
+    organisation: 'EVI Technologies Pvt Ltd',
+    sector: 'Clean Tech / Ed Tech',
+    name: 'Rahul Soni',
+    website: 'www.evitpl.com',
+    phone: '8826341150',
+    email: 'rahul@evitpl.com',
+    submittedAt: '2026-12-11T09:05:10.000Z',
+  },
+  {
+    id: 'BMF.BC-SU0005',
+    organisation: 'Spacebar Advertising',
+    sector: 'Media & Entertainment',
+    name: 'Mr. Cunal Ranjan',
+    website: '',
+    phone: '9930383983',
+    email: 'cunal.spacebar@gmail.com',
+    submittedAt: '2026-12-11T09:05:05.000Z',
   },
   {
     id: 'BMF.BC-SU0006',
@@ -454,6 +496,8 @@ const SEEDED_STARTUPS = [
     sector: 'FinTech IT services',
     name: 'Mr Daman Kohli',
     website: 'https://crego.ai',
+    phone: '9920828104',
+    email: 'daman@crego.ai',
     submittedAt: '2026-12-11T09:05:00.000Z',
   },
   {
@@ -462,6 +506,8 @@ const SEEDED_STARTUPS = [
     sector: 'Consumer Retail / Coffee M/C Manufacturing',
     name: 'Mr. Paritosh Birla',
     website: 'www.cohomacoffee.com',
+    phone: '9811652652',
+    email: 'paritosh@cohomacoffee.com',
     submittedAt: '2026-12-11T09:04:00.000Z',
   },
   {
@@ -470,6 +516,8 @@ const SEEDED_STARTUPS = [
     sector: 'Deep Tech',
     name: 'Mr. Sooryaansh Shrivastav',
     website: 'myceliumdynamics.com',
+    phone: '9354878363',
+    email: 'info@myceliumdynamics.com',
     submittedAt: '2026-12-11T09:03:00.000Z',
   },
   {
@@ -478,6 +526,8 @@ const SEEDED_STARTUPS = [
     sector: 'Deep Tech',
     name: 'Mr. Kanishk Gaur',
     website: 'atheniantech.com',
+    phone: '',
+    email: '',
     submittedAt: '2026-12-11T09:02:00.000Z',
   },
   {
@@ -486,11 +536,14 @@ const SEEDED_STARTUPS = [
     sector: 'Logistics',
     name: 'Mr. Vimal Vashney',
     website: 'www.91trucks.com',
+    phone: '9899870303',
+    email: 'abhishek@91trucks.com',
     submittedAt: '2026-12-11T09:01:00.000Z',
   },
 ];
 
 const SEEDED_STARTUP_IDS = new Set(SEEDED_STARTUPS.map((s) => s.id));
+const SEEDED_STARTUP_BY_ID = new Map(SEEDED_STARTUPS.map((s) => [s.id, s]));
 
 function buildSeededStartups(flags = getLocalFlags(), decisions = getLocalRegDecisions()) {
   return SEEDED_STARTUPS.map((s) => {
@@ -502,7 +555,8 @@ function buildSeededStartups(flags = getLocalFlags(), decisions = getLocalRegDec
       ref: s.id,
       type: 'startup',
       name: s.name,
-      email: '',
+      email: s.email || '',
+      phone: s.phone || '',
       organisation: s.organisation,
       country: 'India',
       detail: s.sector,
@@ -518,6 +572,8 @@ function buildSeededStartups(flags = getLocalFlags(), decisions = getLocalRegDec
         startupName: s.organisation,
         sector: s.sector,
         founderName: s.name,
+        email: s.email || '',
+        phone: s.phone || '',
         website: s.website,
       },
       status,
@@ -607,8 +663,21 @@ function toRecord(d, coll) {
       source: 'live',
     };
   }
+  const seedContact = coll === 'registrations' ? SEEDED_STARTUP_BY_ID.get(d.id) : null;
+  const resolvedEmail = r.email || seedContact?.email || '';
+  const resolvedPhone = r.phone || seedContact?.phone || '';
+  const resolvedDetails = seedContact
+    ? {
+        ...(r.details || {}),
+        ...(r.details?.email ? {} : { email: seedContact.email || '' }),
+        ...(r.details?.phone ? {} : { phone: seedContact.phone || '' }),
+      }
+    : r.details;
   return {
     ...r,
+    email: resolvedEmail,
+    phone: resolvedPhone,
+    ...(resolvedDetails !== undefined ? { details: resolvedDetails } : {}),
     id: d.id,
     ref: d.id,
     flagged: !!r.flagged,
@@ -653,7 +722,8 @@ function buildSeededFirestorePayload(s, { status, note = '', flagged = false } =
     flaggedBy: flagged ? (auth.currentUser?.email || auth.currentUser?.uid || 'admin') : '',
     accountEmail: '',
     name: s.name,
-    email: '',
+    email: s.email || '',
+    phone: s.phone || '',
     organisation: s.organisation,
     country: 'India',
     detail: s.sector,
@@ -671,6 +741,8 @@ function buildSeededFirestorePayload(s, { status, note = '', flagged = false } =
       startupName: s.organisation,
       sector: s.sector,
       founderName: s.name,
+      email: s.email || '',
+      phone: s.phone || '',
       website: s.website,
     },
   };
@@ -700,7 +772,7 @@ async function ensureSeededStartupsInFirestore() {
   if (seedingStarted) return;
   seedingStarted = true;
   try {
-    const markerRef = doc(db, 'counters', 'SU_SEEDED');
+    const markerRef = doc(db, 'counters', 'SU_SEEDED_V2');
     const markerSnap = await getDoc(markerRef);
     if (markerSnap.exists()) {
       seededMarkerExists = true;

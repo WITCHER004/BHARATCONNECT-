@@ -1038,8 +1038,8 @@ const matches = (r, q) => {
   if (!q) return true;
   const s = q.trim().toLowerCase();
   return [
-    r.name, r.email, r.id, r.ref, r.organisation, r.organization, r.country,
-    r.category, r.subject, r.sector, r.detail, r.website, r.profile?.website,
+    r.name, getEmailValue(r), getPhoneValue(r), r.id, r.ref, r.organisation, r.organization, r.country,
+    r.category, r.subject, r.sector, r.detail, getWebsiteUrl(r),
   ].some((v) => v && String(v).toLowerCase().includes(s));
 };
 
@@ -1245,15 +1245,16 @@ function RegisteredUsers({ users, onOpen, onToggleFlag }) {
 
   const flaggedCount = users.filter((u) => u.flagged).length;
 
-  // Search by: Name, Company/Organisation, Registered Unique ID, Email
+  // Search by: Name, Company/Organisation, Registered Unique ID, Email, Phone
   const userMatches = (u, searchStr) => {
     if (!searchStr) return true;
     const s = searchStr.trim().toLowerCase();
     const name = (u.name || '').toLowerCase();
     const company = (u.organisation || u.organization || '').toLowerCase();
     const id = (u.id || u.ref || '').toLowerCase();
-    const email = (u.email || '').toLowerCase();
-    return name.includes(s) || company.includes(s) || id.includes(s) || email.includes(s);
+    const email = getEmailValue(u).toLowerCase();
+    const phone = getPhoneValue(u).toLowerCase();
+    return name.includes(s) || company.includes(s) || id.includes(s) || email.includes(s) || phone.includes(s);
   };
 
   const rows = users
@@ -1273,12 +1274,12 @@ function RegisteredUsers({ users, onOpen, onToggleFlag }) {
   };
 
   const download = () => {
-    const cols = ['Registered Unique ID', 'Name', 'Email', 'Company / Organisation', 'Type', 'Country', 'Status', 'Flagged', 'Submitted Date'];
+    const cols = ['Registered Unique ID', 'Name', 'Email', 'Phone', 'Company / Organisation', 'Type', 'Country', 'Status', 'Flagged', 'Submitted Date'];
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const csvRows = [
       cols.join(','),
       ...rows.map((u) => [
-        esc(u.id), esc(u.name), esc(u.email), esc(u.organisation || u.organization), esc(u.type),
+        esc(u.id), esc(u.name), esc(getEmailValue(u)), esc(getPhoneValue(u)), esc(u.organisation || u.organization), esc(u.type),
         esc(u.country), esc(u.status), esc(u.flagged ? 'Yes' : 'No'), esc(u.submittedAt)
       ].join(','))
     ].join('\n');
@@ -1409,13 +1410,14 @@ function RegisteredUsers({ users, onOpen, onToggleFlag }) {
                     </div>
                   </td>
 
-                  {/* Name & Email */}
+                  {/* Name, Email & Phone */}
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <span className="block font-medium text-fg">{u.name || '—'}</span>
                       {u.source === 'sample' && <SampleTag />}
                     </div>
-                    <span className="block text-xs text-fg-3">{u.email}</span>
+                    {getEmailValue(u) && <span className="block text-xs text-fg-3">{getEmailValue(u)}</span>}
+                    {getPhoneValue(u) && <span className="block text-[11px] font-mono text-fg-3">{getPhoneValue(u)}</span>}
                   </td>
 
                   {/* Company */}
@@ -2674,8 +2676,8 @@ function PortalRegistrationsDesk({ registrations, config, onOpen, onToggleFlag, 
   };
 
   const activeEmails = [...new Set(records
-    .filter((r) => r.source !== 'sample' && r.status !== 'declined' && r.email)
-    .map((r) => r.email.toLowerCase()))];
+    .filter((r) => r.source !== 'sample' && r.status !== 'declined' && getEmailValue(r))
+    .map((r) => getEmailValue(r).toLowerCase()))];
 
   const handleEmailClick = () => {
     if (config.useAimfModal) {
@@ -2954,8 +2956,8 @@ function Registrations({ registrations, onOpen, onToggleFlag }) {
 
   const event = currentEvent();
   const startupEmails = [...new Set(registrations
-    .filter((r) => r.type === 'startup' && r.source !== 'sample' && r.status !== 'declined' && r.email)
-    .map((r) => r.email.toLowerCase()))];
+    .filter((r) => r.type === 'startup' && r.source !== 'sample' && r.status !== 'declined' && getEmailValue(r))
+    .map((r) => getEmailValue(r).toLowerCase()))];
   const remindStartups = () => {
     const when = new Date(event.start).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
     const subject = `Reminder: ${event.name} on ${when}`;
@@ -3038,7 +3040,8 @@ function Registrations({ registrations, onOpen, onToggleFlag }) {
                   </td>
                   <td className="px-4 py-3">
                     <span className="block text-fg font-medium">{r.name || '—'} {r.source === 'sample' && <SampleTag />}</span>
-                    <span className="block text-xs text-fg-3">{r.email}</span>
+                    {getEmailValue(r) && <span className="block text-xs text-fg-3">{getEmailValue(r)}</span>}
+                    {getPhoneValue(r) && <span className="block text-[11px] font-mono text-fg-3">{getPhoneValue(r)}</span>}
                   </td>
                   <td className="px-3 py-3"><TypeTag type={r.type} /></td>
                   <td className="px-3 py-3 text-fg-2">{r.organisation || '—'}</td>

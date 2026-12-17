@@ -56,3 +56,27 @@ test('toPortalRegistrationsCsv exports email and phone accurately including fall
   assert.equal(getEmailValue({ accountEmail: 'a@b.com' }), 'a@b.com');
   assert.equal(getPhoneValue({ details: { 'Phone / WhatsApp': '+91 99999 00000' } }), '+91 99999 00000');
 });
+
+test('seeded startup registration row exports phone number and email ID in CSV', () => {
+  const startupRows = [
+    {
+      id: 'BMF.BC-SU0001',
+      type: 'startup',
+      status: 'approved',
+      name: 'Mr. Vikram Khanna',
+      email: 'vikram@vedacloud.ai',
+      phone: '9911333668',
+      organisation: 'Veda Cloud.AI',
+      country: 'India',
+      sector: 'Deep Tech',
+      website: 'https://vedacloud.ai',
+      source: 'registry',
+    },
+  ];
+  const portalCsv = toPortalRegistrationsCsv(startupRows);
+  assert.match(portalCsv, /"vikram@vedacloud\.ai"/);
+  assert.match(portalCsv, /"9911333668"/);
+  const allCsv = toAllRegistrationsCsv(startupRows);
+  assert.match(allCsv, /"vikram@vedacloud\.ai"/);
+  assert.match(allCsv, /"9911333668"/);
+});
