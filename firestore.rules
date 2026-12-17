@@ -94,13 +94,13 @@ service cloud.firestore {
     // ── Reference counters ──────────────────────────────
 
     match /counters/{code} {
-      allow get: if signedIn() && code in ['DGO', 'SEO', 'CBC', 'QRY', 'AIMF', 'DPIIT', 'EVA', 'SU_SEEDED'];
+      allow get: if signedIn() && code in ['DGO', 'SEO', 'CBC', 'QRY', 'AIMF', 'DPIIT', 'EVA', 'SU_SEEDED', 'SU_SEEDED_V2'];
       allow create: if (signedIn() && code in ['DGO', 'SEO', 'CBC', 'QRY', 'AIMF', 'DPIIT', 'EVA']
           && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1)
-        || (isAdmin() && code == 'SU_SEEDED');
+        || (isAdmin() && code in ['SU_SEEDED', 'SU_SEEDED_V2']);
       allow update: if (signedIn()
           && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1)
-        || (isAdmin() && code == 'SU_SEEDED');
+        || (isAdmin() && code in ['SU_SEEDED', 'SU_SEEDED_V2']);
     }
 
     // ── Registrations: delegate, startup, collaboration ───
@@ -161,7 +161,7 @@ service cloud.firestore {
       return d.keys().hasOnly([
           'ref', 'type', 'uid', 'status', 'submittedAt', 'decidedAt', 'decidedBy', 'note',
           'flagged', 'flaggedAt', 'flaggedBy', 'accountEmail',
-          'name', 'email', 'organisation', 'country', 'detail', 'sector', 'website', 'profile', 'details'
+          'name', 'email', 'phone', 'organisation', 'country', 'detail', 'sector', 'website', 'profile', 'details'
         ])
         && d.type in ['delegate', 'startup', 'collaboration', 'aimf', 'dpiit', 'event_app']
         && d.ref == ref
@@ -172,6 +172,7 @@ service cloud.firestore {
         && (!('flaggedAt' in d) || d.flaggedAt == null || d.flaggedAt is timestamp)
         && filled(d.name, 120)
         && optStr(d, 'email', 254)
+        && optStr(d, 'phone', 30)
         && optStr(d, 'uid', 128)
         && optStr(d, 'accountEmail', 254)
         && optStr(d, 'organisation', 200)
